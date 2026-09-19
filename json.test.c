@@ -86,7 +86,7 @@ static void testStringToJSON()
     JSONFree(test_json);
 
     // -
-    test_string = "test";
+    test_string = "\"test\"";
     test_json = NULL;
 
     test_json = StringToJSON(test_string);

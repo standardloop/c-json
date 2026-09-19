@@ -132,6 +132,10 @@ typedef struct
     u_int32_t line;
 } JSONLexer;
 
+/// @cond INTERNAL
+extern void TestLexer();
+/// @endcond
+
 extern JSONLexer *JSONLexerInit(char *);
 extern void FreeJSONLexer(JSONLexer *);
 extern JSONToken *JSONLex(JSONLexer *);
