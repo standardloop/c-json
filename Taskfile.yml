@@ -19,7 +19,7 @@ vars:
     - parser.test.c
   DYLIB_NAME: libstandardloop-json.dylib
   DYLIB_HEADER: json.h
-  DYN_LIBS_USED: "-lstandardloop-util -lstandardloop-collections"
+  DYN_LIBS_USED: "-lstandardloop-util -lstandardloop-collections -lstandardloop-dynstring -lstandardloop-logger"
 
 tasks:
   default:
@@ -37,6 +37,8 @@ tasks:
     cmds:
       - task: c:dependencies:util
       - task: c:dependencies:collections
+      - task: c:dependencies:logger
+      - task: c:dependencies:dynstring
 
   test:
     deps:

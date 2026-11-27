@@ -153,7 +153,7 @@ extern void JSONLexerDebugTest(FILE *file_ptr);
 extern JSONLexer *JSONLexerInit(FILE *file_ptr);
 extern void FreeJSONLexer(JSONLexer *);
 extern JSONToken *JSONLex(JSONLexer *);
-extern void PrintJSONToken(JSONToken *, bool);
+extern void JSONTokenPrint(JSONToken *, bool);
 extern void FreeJSONToken(JSONToken *);
 extern bool IsJSONTokenValueType(JSONToken *, bool);
 

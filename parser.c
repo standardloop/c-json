@@ -72,7 +72,7 @@ extern void PrintParserError(JSONParser *parser)
 {
     if (parser->current_token != NULL)
     {
-        PrintJSONToken(parser->current_token, false);
+        JSONTokenPrint(parser->current_token, false);
     }
     if (parser->input_error == true)
     {
@@ -227,7 +227,7 @@ static JSONValue *parseList(JSONParser *parser)
         }
         if (list_value == NULL)
         {
-            // PrintJSONToken(parser->current_token, false);
+            // JSONTokenPrint(parser->current_token, false);
         }
         else
         {
@@ -384,8 +384,8 @@ static JSONValue *parseObj(JSONParser *parser)
                 JSONValue *obj_value = parse(parser);
                 if (obj_value == NULL)
                 {
-                    // PrintJSONToken(parser->current_token, false);
-                    // PrintJSONToken(parser->peek_token, false);
+                    // JSONTokenPrint(parser->current_token, false);
+                    // JSONTokenPrint(parser->peek_token, false);
                     printf("FIXME\n");
                     printf("this should never be NULL\n");
                 }
@@ -529,7 +529,7 @@ static JSONValue *parse(JSONParser *parser)
     {
         // printf("Parsing List!\n");
         // parser->list_nested++;
-        // PrintJSONToken(parser->peek_token, false);
+        // JSONTokenPrint(parser->peek_token, false);
         return_value = parseList(parser);
     }
     else if (parser->current_token->type == JSONTokenCloseBracket)

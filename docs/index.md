@@ -284,10 +284,10 @@ JSONToken * JSONLex(JSONLexer *)
 
 ---
 
-### PrintJSONToken
+### JSONTokenPrint
 
 ```cpp
-void PrintJSONToken(JSONToken *, bool)
+void JSONTokenPrint(JSONToken *, bool)
 ```
 
 ---
