@@ -547,10 +547,13 @@ static JSONValue *parse(JSONParser *parser)
     {
         return_value = parseNumber(parser);
     }
-    else if (parser->current_token->type == JSONTokenBool)
+    else if (parser->current_token->type == JSONTokenBoolTrue)
     {
-        return_value =
-            initQuickJSONValue(JSONBOOL_t, parser->current_token->literal);
+        return_value = initQuickJSONValue(JSONBOOL_t, strdup("true"));
+    }
+    else if (parser->current_token->type == JSONTokenBoolFalse)
+    {
+        return_value = initQuickJSONValue(JSONBOOL_t, strdup("false"));
     }
     else if (parser->current_token->type == JSONTokenNULL)
     {

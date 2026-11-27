@@ -10,6 +10,7 @@
 #include <standardloop/collections.h>
 #include <standardloop/dynstring.h>
 #include <standardloop/util.h>
+#include <sys/_types/_u_int64_t.h>
 
 static void advanceChar(JSONLexer *);
 static void skipWhitespace(JSONLexer *);
@@ -93,7 +94,8 @@ void reload(JSONLexer *lexer)
 extern bool IsJSONTokenValueType(JSONToken *token, bool check_starters)
 {
     if (token->type == JSONTokenString || token->type == JSONTokenNumber ||
-        token->type == JSONTokenBool || token->type == JSONTokenNULL)
+        token->type == JSONTokenBoolTrue || token->type == JSONTokenBoolFalse ||
+        token->type == JSONTokenNULL)
     {
         return true;
     }
@@ -252,11 +254,104 @@ static char *eatStringLiteral(JSONLexer *lexer)
     return ret_val;
 }
 
+static char *eatNumberLiteral(JSONLexer *lexer)
+{
+    assert(lexer != NULL);
+
+    u_int8_t minus_count = 0;
+    DynString *str = DynStringDefaultInit();
+    u_int64_t chars_found = 0;
+    if (lexer->current_char == DASH_MINUS_CHAR)
+    {
+        DynStringAddCharAt(str, chars_found, lexer->current_char);
+        chars_found++;
+        minus_count++;
+        advanceChar(lexer);
+        if (!isdigit(lexer->current_char))
+        {
+            DynStringFree(str);
+            return NULL;
+        }
+    }
+
+    u_int8_t decimal_count = 0;
+    u_int8_t science_count = 0;
+    u_int8_t plus_count = 0;
+
+    while (ALWAYS)
+    {
+        if (lexer->current_char == DOT_CHAR)
+        {
+            decimal_count++;
+            if (decimal_count > 1 || (decimal_count == 1 && science_count >= 1))
+            {
+                DynStringFree(str);
+                return NULL;
+            }
+        }
+        else if (lexer->current_char == 'e' || lexer->current_char == 'E')
+        {
+            science_count++;
+            if (science_count > 1)
+            {
+                DynStringFree(str);
+                return NULL;
+            }
+        }
+        else if (lexer->current_char == DASH_MINUS_CHAR)
+        {
+            minus_count++;
+            if (minus_count > 2)
+            {
+                DynStringFree(str);
+                return NULL;
+            }
+        }
+        else if (lexer->current_char == PLUS_CHAR)
+        {
+            plus_count++;
+            if (plus_count > 1)
+            {
+                DynStringFree(str);
+                return NULL;
+            }
+        }
+        else if (lexer->current_char == NULL_CHAR ||
+                 !isdigit(lexer->current_char))
+        {
+            break;
+        }
+        DynStringAddCharAt(str, chars_found, lexer->current_char);
+        chars_found++;
+        advanceChar(lexer);
+    }
+
+    DynStringTrimEnd(str); // don't think we need this
+    char *ret_val = str->value;
+    free(str); // only free the pointer to the DynString, not the
+               // DynString->value
+    return ret_val;
+}
+
 static bool isNULLLiteral(JSONLexer *lexer)
 {
     return (lexer->current_char == 'n' && peek(lexer, 0) == 'n' &&
             peek(lexer, 1) == 'u' && peek(lexer, 2) == 'l' &&
             peek(lexer, 3) == 'l');
+}
+
+static bool isBoolTrueLiteral(JSONLexer *lexer)
+{
+    return (lexer->current_char == 't' && peek(lexer, 0) == 't' &&
+            peek(lexer, 1) == 'r' && peek(lexer, 2) == 'u' &&
+            peek(lexer, 3) == 'e');
+}
+
+static bool isBoolFalseLiteral(JSONLexer *lexer)
+{
+    return (lexer->current_char == 'f' && peek(lexer, 0) == 'f' &&
+            peek(lexer, 1) == 'a' && peek(lexer, 2) == 'l' &&
+            peek(lexer, 3) == 's' && peek(lexer, 4) == 'e');
 }
 
 static JSONToken *handleJSONLexerStateNormal(JSONLexer *lexer)
@@ -374,6 +469,42 @@ static JSONToken *handleJSONLexerStateNormal(JSONLexer *lexer)
         return JSONTokenInit(JSONTokenNULL, curr_pos, lexer->cursor + 1,
                              lexer->line, NULL);
     }
+    else if (isBoolTrueLiteral(lexer))
+    {
+        assert(lexer->current_char == 't');
+        advanceChar(lexer); // r
+        advanceChar(lexer); // u
+        advanceChar(lexer); // e
+        advanceChar(lexer); // move past
+        return JSONTokenInit(JSONTokenBoolTrue, curr_pos, lexer->cursor + 1,
+                             lexer->line, NULL);
+    }
+    else if (isBoolFalseLiteral(lexer))
+    {
+        assert(lexer->current_char == 'f');
+        advanceChar(lexer); // a
+        advanceChar(lexer); // l
+        advanceChar(lexer); // s
+        advanceChar(lexer); // e
+        advanceChar(lexer); // move past
+        return JSONTokenInit(JSONTokenBoolFalse, curr_pos, lexer->cursor + 1,
+                             lexer->line, NULL);
+    }
+    else if (isDigitOrMinusSign(lexer->current_char))
+    {
+        char *number_literal = eatNumberLiteral(lexer);
+        if (number_literal == NULL)
+        {
+            return JSONTokenInit(JSONTokenIllegal, curr_pos, lexer->cursor + 1,
+                                 lexer->line, NULL);
+        }
+        else
+        {
+            return JSONTokenInit(JSONTokenNumber, curr_pos, lexer->cursor + 1,
+                                 lexer->line, number_literal);
+        }
+    }
+
     advanceChar(lexer);
     return JSONTokenInit(JSONTokenIllegal, curr_pos, lexer->cursor + 1,
                          lexer->line, NULL);
@@ -404,8 +535,7 @@ extern JSONToken *JSONLex(JSONLexer *lexer)
 
 static bool doesTokenTypeHaveLiteral(enum JSONTokenType type)
 {
-    return type == JSONTokenString || type == JSONTokenNumber ||
-           type == JSONTokenBool;
+    return type == JSONTokenString || type == JSONTokenNumber;
 }
 
 extern void JSONTokenPrint(JSONToken *token, bool print_literal)
@@ -448,8 +578,11 @@ extern void JSONTokenPrint(JSONToken *token, bool print_literal)
     case JSONTokenNumber:
         printf("Kind: JSONTokenNumber");
         break;
-    case JSONTokenBool:
-        printf("Kind: JSONTokenBool");
+    case JSONTokenBoolTrue:
+        printf("Kind: JSONTokenBoolTrue");
+        break;
+    case JSONTokenBoolFalse:
+        printf("Kind: JSONTokenBoolFalse");
         break;
     case JSONTokenNULL:
         printf("Kind: JSONTokenNULL");

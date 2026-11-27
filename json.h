@@ -109,7 +109,8 @@ enum JSONTokenType
     JSONTokenComma,
     JSONTokenString,
     JSONTokenNumber,
-    JSONTokenBool,
+    JSONTokenBoolTrue,
+    JSONTokenBoolFalse,
     JSONTokenNULL,
     JSONTokenIllegal,
 };

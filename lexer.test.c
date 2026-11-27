@@ -9,7 +9,7 @@
 static void testJSONLexerInit()
 {
     // char *input_str = strdup("{\"hi\": \"bye\"}");
-    char *input_str = strdup("{\"hi\": nul}");
+    char *input_str = strdup("{\"hi\": {}}");
     size_t input_str_len = strlen(input_str);
     FILE *file_ptr = fmemopen((void *)input_str,
                               input_str_len == 0 ? 1 : input_str_len, "rb");
