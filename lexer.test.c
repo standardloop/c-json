@@ -180,7 +180,103 @@ static void testOnly()
     JSONLexerDebugTest(file_ptr);
 }
 
+static void testAllArrayStart()
+{
+    FILE *file_ptr = fopen("./testfiles/all/array-start.json", "rb");
+    TestCaseVerify(true, "File opened successfully", file_ptr != NULL);
+    if (!file_ptr)
+    {
+        return;
+    }
+
+    JSONLexer *lexer = JSONLexerInit(file_ptr);
+    JSONToken *token = NULL;
+
+    ASSERT_TOKEN(JSONTokenStartStream, "Start");
+    ASSERT_TOKEN(JSONTokenOpenBracket, "[");
+    ASSERT_TOKEN_WITH_VAL(JSONTokenNumber, "1", "number should be 1");
+    ASSERT_TOKEN(JSONTokenComma, ",");
+    ASSERT_TOKEN_WITH_VAL(JSONTokenNumber, "-2", "number should be -2");
+    ASSERT_TOKEN(JSONTokenComma, ",");
+    ASSERT_TOKEN_WITH_VAL(JSONTokenNumber, "2.3", "number should be 2.3");
+    ASSERT_TOKEN(JSONTokenComma, ",");
+    ASSERT_TOKEN(JSONTokenNULL, "null");
+    ASSERT_TOKEN(JSONTokenComma, ",");
+    ASSERT_TOKEN(JSONTokenBoolTrue, "true");
+    ASSERT_TOKEN(JSONTokenComma, ",");
+    ASSERT_TOKEN(JSONTokenBoolFalse, "false");
+    ASSERT_TOKEN(JSONTokenComma, ",");
+    ASSERT_TOKEN(JSONTokenOpenCurlyBrace, "{");
+    ASSERT_TOKEN_WITH_VAL(JSONTokenString, "again",
+                          "key should be called again");
+    ASSERT_TOKEN(JSONTokenColon, ":");
+    ASSERT_TOKEN_WITH_VAL(JSONTokenString, "here",
+                          "value should be called here");
+    ASSERT_TOKEN(JSONTokenCloseCurlyBrace, "}");
+    ASSERT_TOKEN(JSONTokenCloseBracket, "]");
+    ASSERT_TOKEN(JSONTokenEndStream, "Ensure end of stream is found");
+
+    JSONLexerFree(lexer);
+    fclose(file_ptr);
+}
+
+static void testAllObjectStart()
+{
+    FILE *file_ptr = fopen("./testfiles/all/obj-start.json", "rb");
+    TestCaseVerify(true, "File opened successfully", file_ptr != NULL);
+    if (!file_ptr)
+    {
+        return;
+    }
+
+    JSONLexer *lexer = JSONLexerInit(file_ptr);
+    JSONToken *token = NULL;
+
+    ASSERT_TOKEN(JSONTokenStartStream, "Start");
+    ASSERT_TOKEN(JSONTokenOpenCurlyBrace, "{");
+    ASSERT_TOKEN_WITH_VAL(JSONTokenString, "key", "key should be called key");
+    ASSERT_TOKEN(JSONTokenColon, ":");
+    ASSERT_TOKEN(JSONTokenOpenCurlyBrace, "{");
+    ASSERT_TOKEN_WITH_VAL(JSONTokenString, "nested",
+                          "key should be called nested");
+    ASSERT_TOKEN(JSONTokenColon, ":");
+    ASSERT_TOKEN(JSONTokenOpenBracket, "[");
+    ASSERT_TOKEN_WITH_VAL(JSONTokenNumber, "1", "number should be 1");
+    ASSERT_TOKEN(JSONTokenComma, ",");
+    ASSERT_TOKEN_WITH_VAL(JSONTokenNumber, "-2", "number should be -2");
+    ASSERT_TOKEN(JSONTokenComma, ",");
+    ASSERT_TOKEN_WITH_VAL(JSONTokenNumber, "2.3", "number should be 2.3");
+    ASSERT_TOKEN(JSONTokenComma, ",");
+    ASSERT_TOKEN(JSONTokenNULL, "null");
+    ASSERT_TOKEN(JSONTokenComma, ",");
+    ASSERT_TOKEN(JSONTokenBoolTrue, "true");
+    ASSERT_TOKEN(JSONTokenComma, ",");
+    ASSERT_TOKEN(JSONTokenBoolFalse, "false");
+    ASSERT_TOKEN(JSONTokenComma, ",");
+    ASSERT_TOKEN(JSONTokenOpenCurlyBrace, "{");
+    ASSERT_TOKEN_WITH_VAL(JSONTokenString, "again",
+                          "key should be called again");
+    ASSERT_TOKEN(JSONTokenColon, ":");
+    ASSERT_TOKEN_WITH_VAL(JSONTokenString, "here",
+                          "value should be called here");
+    ASSERT_TOKEN(JSONTokenCloseCurlyBrace, "}");
+    ASSERT_TOKEN(JSONTokenCloseBracket, "]");
+    ASSERT_TOKEN(JSONTokenCloseCurlyBrace, "}");
+    ASSERT_TOKEN(JSONTokenCloseCurlyBrace, "}");
+    ASSERT_TOKEN(JSONTokenEndStream, "Ensure end of stream is found");
+
+    JSONLexerFree(lexer);
+    fclose(file_ptr);
+}
+
+static void testAll()
+{
+    testAllArrayStart();
+    testAllObjectStart();
+}
+
 extern void TestLexer()
 {
     testOnly();
+    testAll();
 }
