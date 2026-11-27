@@ -11,33 +11,29 @@
 
 #include "./json.h"
 
-extern JSON *JSONFromFile(char *filename)
+extern JSON *JSONFromFile(char *file_name)
 {
-    FILE *file_ptr = fopen(filename, "rb");
+    FILE *file_ptr = fopen(file_name, "rb");
+    if (file_ptr == NULL)
+    {
+        // Log(FATAL, "file_ptr is NULL in %s", __FUNCTION__);
+        exit(1);
+    }
+    // Log(TRACE, "%s", __FUNCTION__);
     if (file_ptr == NULL)
     {
         return NULL;
     }
-
-    fseek(file_ptr, 0, SEEK_END);
-    u_int64_t length = ftell(file_ptr);
-    fseek(file_ptr, 0, SEEK_SET);
-    char *buffer = malloc(length + 1);
-    if (buffer == NULL)
+    JSONParser *parser = JSONParserInit(file_ptr);
+    if (parser == NULL)
     {
-        fclose(file_ptr);
-        errno = ENOMEM;
         return NULL;
     }
 
-    fread(buffer, 1, length, file_ptr);
+    JSON *json = JSONParse(parser);
     fclose(file_ptr);
-    buffer[length] = NULL_CHAR;
 
-    JSON *json_from_string = StringToJSON(buffer);
-    free(buffer);
-
-    return json_from_string;
+    return json;
 }
 
 extern char *JSONToString(JSON *json)
@@ -278,28 +274,22 @@ extern void JSONPrint(JSON *json)
     }
 }
 
-extern JSON *StringToJSON(char *input_str)
+extern JSON *StringToJSON(char *input_str, size_t input_str_len)
 {
     if (input_str == NULL)
     {
         errno = EINVAL;
         return NULL;
     }
-
-    // JSONLexerDebugTest(input_str, true);
-    JSONLexer *lexer = JSONLexerInit(input_str);
-    if (lexer == NULL)
-    {
-        return NULL;
-    }
-
-    JSONParser *parser = JSONParserInit(lexer);
+    FILE *file_ptr = fmemopen((void *)input_str,
+                              input_str_len == 0 ? 1 : input_str_len, "rb");
+    JSONParser *parser = JSONParserInit(file_ptr);
     if (parser == NULL)
     {
-        FreeJSONLexer(lexer);
         return NULL;
     }
-    JSON *json = ParseJSON(parser);
+    JSON *json = JSONParse(parser);
+    fclose(file_ptr);
     if (json == NULL)
     {
         // need to differentitate between parsing error because JSON is invalid

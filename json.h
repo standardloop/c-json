@@ -81,8 +81,8 @@ extern JSONValue *JSONGetRoot(JSON *json);
 // ----
 
 extern JSON *JSONInit();
-extern JSON *StringToJSON(char *);
-extern JSON *JSONFromFile(char *);
+extern JSON *StringToJSON(char *input_str, size_t input_str_len);
+extern JSON *JSONFromFile(char *file_name);
 extern char *JSONToString(JSON *);
 
 extern void TestJSON();
@@ -99,7 +99,8 @@ extern void TestJSON();
 
 enum JSONTokenType
 {
-    JSONTokenEOF,
+    JSONTokenStartStream,
+    JSONTokenEndStream,
     JSONTokenColon,
     JSONTokenOpenCurlyBrace,
     JSONTokenCloseCurlyBrace,
@@ -113,6 +114,13 @@ enum JSONTokenType
     JSONTokenIllegal,
 };
 
+enum JSONLexerState
+{
+    JSONLexerStateStartStream,
+    JSONLexerStateNormal,
+    JSONLexerStateFoundEOF,
+};
+
 typedef struct
 {
     enum JSONTokenType type;
@@ -122,31 +130,35 @@ typedef struct
     char *literal;
 } JSONToken;
 
+#define CHUNK_SIZE 4096
+#define BUFFER_SIZE (CHUNK_SIZE * 2)
 typedef struct
 {
-    char *input;
-    u_int32_t input_len;
-    char current_char;
-    u_int32_t position;
-    u_int32_t read_position;
+    FILE *file_ptr;
+    char buffer[BUFFER_SIZE];
+    size_t cursor;
+    size_t bytes_in_buffer;
     u_int32_t line;
+    char current_char;
+    bool eof_reached;
+    Stack *obj_list_stack;
+    enum JSONLexerState state;
 } JSONLexer;
 
 /// @cond INTERNAL
 extern void TestLexer();
+extern void JSONLexerDebugTest(FILE *file_ptr);
 /// @endcond
 
-extern JSONLexer *JSONLexerInit(char *);
+extern JSONLexer *JSONLexerInit(FILE *file_ptr);
 extern void FreeJSONLexer(JSONLexer *);
 extern JSONToken *JSONLex(JSONLexer *);
 extern void PrintJSONToken(JSONToken *, bool);
 extern void FreeJSONToken(JSONToken *);
 extern bool IsJSONTokenValueType(JSONToken *, bool);
 
-extern void JSONLexerDebugTest(char *, bool);
-
-extern JSONToken *NewJSONToken(enum JSONTokenType, u_int32_t, u_int32_t,
-                               u_int32_t, char *);
+extern JSONToken *JSONTokenInit(enum JSONTokenType, u_int32_t, u_int32_t,
+                                u_int32_t, char *);
 
 // ————————— LEXER END —————————
 
@@ -163,12 +175,12 @@ typedef struct
     int64_t obj_nested;
 } JSONParser;
 
-extern JSONParser *JSONParserInit(JSONLexer *);
+extern JSONParser *JSONParserInit(FILE *file_ptr);
 extern void PrintJSONParserError(JSONParser *);
 extern void FreeJSONParser(JSONParser *);
 extern void PrintJSONParserErrorLine(JSONParser *);
 extern void FreeJSONValue(JSONValue *, bool);
-extern JSON *ParseJSON(JSONParser *);
+extern JSON *JSONParse(JSONParser *);
 
 // ————————— PARSER END —————————
 

@@ -8,10 +8,11 @@
 
 static void testJSONLexerInit()
 {
-    char *input = strdup("{}");
-    JSONLexer *lexer = JSONLexerInit(input);
-    TestCaseVerify(true, "", lexer != NULL);
-    FreeJSONLexer(lexer);
+    char *input_str = strdup("{}");
+    size_t input_str_len = strlen(input_str);
+    FILE *file_ptr = fmemopen((void *)input_str,
+                              input_str_len == 0 ? 1 : input_str_len, "rb");
+    JSONLexerDebugTest(file_ptr);
 }
 
 extern void TestLexer()

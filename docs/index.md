@@ -68,6 +68,22 @@
 #define JSON_TOKEN_COMMA_STRING ","
 ```
 
+---
+
+### CHUNK_SIZE
+
+```cpp
+#define CHUNK_SIZE 4096
+```
+
+---
+
+### BUFFER_SIZE
+
+```cpp
+#define BUFFER_SIZE (CHUNK_SIZE * 2)
+```
+
 ## Enumerations
 
 ---
@@ -100,7 +116,8 @@ enum JSONTokenType
 
 | Value                      | Description |
 | -------------------------- | ----------- |
-| `JSONTokenEOF`             |             |
+| `JSONTokenStartStream`     |             |
+| `JSONTokenEndStream`       |             |
 | `JSONTokenColon`           |             |
 | `JSONTokenOpenCurlyBrace`  |             |
 | `JSONTokenCloseCurlyBrace` |             |
@@ -112,6 +129,20 @@ enum JSONTokenType
 | `JSONTokenBool`            |             |
 | `JSONTokenNULL`            |             |
 | `JSONTokenIllegal`         |             |
+
+---
+
+### JSONLexerState
+
+```cpp
+enum JSONLexerState
+```
+
+| Value                       | Description |
+| --------------------------- | ----------- |
+| `JSONLexerStateStartStream` |             |
+| `JSONLexerStateNormal`      |             |
+| `JSONLexerStateFoundEOF`    |             |
 
 ## Functions
 
@@ -200,7 +231,7 @@ JSONValue * JSONGetRoot(JSON * json)
 ### StringToJSON
 
 ```cpp
-JSON * StringToJSON(char *)
+JSON * StringToJSON(char * input_str, size_t input_str_len)
 ```
 
 ---
@@ -208,7 +239,7 @@ JSON * StringToJSON(char *)
 ### JSONFromFile
 
 ```cpp
-JSON * JSONFromFile(char *)
+JSON * JSONFromFile(char * file_name)
 ```
 
 ---
@@ -232,7 +263,7 @@ void TestJSON()
 ### JSONLexerInit
 
 ```cpp
-JSONLexer * JSONLexerInit(char *)
+JSONLexer * JSONLexerInit(FILE * file_ptr)
 ```
 
 ---
@@ -277,18 +308,10 @@ bool IsJSONTokenValueType(JSONToken *, bool)
 
 ---
 
-### JSONLexerDebugTest
+### JSONTokenInit
 
 ```cpp
-void JSONLexerDebugTest(char *, bool)
-```
-
----
-
-### NewJSONToken
-
-```cpp
-JSONToken * NewJSONToken(enum JSONTokenType, u_int32_t, u_int32_t, u_int32_t, char *)
+JSONToken * JSONTokenInit(enum JSONTokenType, u_int32_t, u_int32_t, u_int32_t, char *)
 ```
 
 ---
@@ -296,7 +319,7 @@ JSONToken * NewJSONToken(enum JSONTokenType, u_int32_t, u_int32_t, u_int32_t, ch
 ### JSONParserInit
 
 ```cpp
-JSONParser * JSONParserInit(JSONLexer *)
+JSONParser * JSONParserInit(FILE * file_ptr)
 ```
 
 ---
@@ -333,10 +356,10 @@ void FreeJSONValue(JSONValue *, bool)
 
 ---
 
-### ParseJSON
+### JSONParse
 
 ```cpp
-JSON * ParseJSON(JSONParser *)
+JSON * JSONParse(JSONParser *)
 ```
 
 ## Variables
@@ -377,29 +400,56 @@ struct JSONLexer
 
 ### Public Attributes
 
-| Return      | Name                              | Description |
-| ----------- | --------------------------------- | ----------- |
-| `char *`    | [`input`](#input)                 |             |
-| `u_int32_t` | [`input_len`](#input_len)         |             |
-| `char`      | [`current_char`](#current_char)   |             |
-| `u_int32_t` | [`position`](#position)           |             |
-| `u_int32_t` | [`read_position`](#read_position) |             |
-| `u_int32_t` | [`line`](#line)                   |             |
+| Return                | Name                                  | Description |
+| --------------------- | ------------------------------------- | ----------- |
+| `FILE *`              | [`file_ptr`](#file_ptr)               |             |
+| `char`                | [`buffer`](#buffer)                   |             |
+| `size_t`              | [`cursor`](#cursor)                   |             |
+| `size_t`              | [`bytes_in_buffer`](#bytes_in_buffer) |             |
+| `u_int32_t`           | [`line`](#line)                       |             |
+| `char`                | [`current_char`](#current_char)       |             |
+| `bool`                | [`eof_reached`](#eof_reached)         |             |
+| `Stack *`             | [`obj_list_stack`](#obj_list_stack)   |             |
+| `enum JSONLexerState` | [`state`](#state)                     |             |
 
 ---
 
-#### input
+#### file_ptr
 
 ```cpp
-char * input
+FILE * file_ptr
 ```
 
 ---
 
-#### input_len
+#### buffer
 
 ```cpp
-u_int32_t input_len
+char buffer[BUFFER_SIZE]
+```
+
+---
+
+#### cursor
+
+```cpp
+size_t cursor
+```
+
+---
+
+#### bytes_in_buffer
+
+```cpp
+size_t bytes_in_buffer
+```
+
+---
+
+#### line
+
+```cpp
+u_int32_t line
 ```
 
 ---
@@ -412,26 +462,26 @@ char current_char
 
 ---
 
-#### position
+#### eof_reached
 
 ```cpp
-u_int32_t position
+bool eof_reached
 ```
 
 ---
 
-#### read_position
+#### obj_list_stack
 
 ```cpp
-u_int32_t read_position
+Stack * obj_list_stack
 ```
 
 ---
 
-#### line
+#### state
 
 ```cpp
-u_int32_t line
+enum JSONLexerState state
 ```
 
 ## JSONToken
