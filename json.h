@@ -46,6 +46,7 @@ enum JSONValueType
 typedef struct
 {
     enum JSONValueType value_type;
+
     union
     {
         List *list;
@@ -133,6 +134,7 @@ typedef struct
 
 #define CHUNK_SIZE 4096
 #define BUFFER_SIZE (CHUNK_SIZE * 2)
+
 typedef struct
 {
     FILE *file_ptr;
@@ -152,10 +154,10 @@ extern void JSONLexerDebugTest(FILE *file_ptr);
 /// @endcond
 
 extern JSONLexer *JSONLexerInit(FILE *file_ptr);
-extern void FreeJSONLexer(JSONLexer *);
+extern void JSONLexerFree(JSONLexer *);
 extern JSONToken *JSONLex(JSONLexer *);
 extern void JSONTokenPrint(JSONToken *, bool);
-extern void FreeJSONToken(JSONToken *);
+extern void JSONTokenFree(JSONToken *);
 extern bool IsJSONTokenValueType(JSONToken *, bool);
 
 extern JSONToken *JSONTokenInit(enum JSONTokenType, u_int32_t, u_int32_t,

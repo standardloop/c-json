@@ -609,7 +609,7 @@ extern void JSONTokenPrint(JSONToken *token, bool print_literal)
     }
 }
 
-extern void FreeJSONToken(JSONToken *token)
+extern void JSONTokenFree(JSONToken *token)
 {
     if (token == NULL)
     {
@@ -628,7 +628,7 @@ extern void FreeJSONToken(JSONToken *token)
     free(token);
 }
 
-extern void FreeJSONLexer(JSONLexer *lexer)
+extern void JSONLexerFree(JSONLexer *lexer)
 {
     if (lexer == NULL)
     {
@@ -653,18 +653,18 @@ extern void JSONLexerDebugTest(FILE *file_ptr)
         JSONTokenPrint(token, true);
         if (token->type == JSONTokenEndStream)
         {
-            FreeJSONToken(token);
+            JSONTokenFree(token);
             break;
         }
         // else if (token->type == JSONTokenIllegal)
         // {
-        //     FreeJSONToken(token);
-        //     FreeJSONLexer(lexer);
+        //     JSONTokenFree(token);
+        //     JSONLexerFree(lexer);
         //     printf("JSON is invalid!\n");
         //     return NULL;
         // }
 
-        FreeJSONToken(token);
+        JSONTokenFree(token);
     }
-    FreeJSONLexer(lexer);
+    JSONLexerFree(lexer);
 }

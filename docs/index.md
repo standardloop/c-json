@@ -269,10 +269,10 @@ JSONLexer * JSONLexerInit(FILE * file_ptr)
 
 ---
 
-### FreeJSONLexer
+### JSONLexerFree
 
 ```cpp
-void FreeJSONLexer(JSONLexer *)
+void JSONLexerFree(JSONLexer *)
 ```
 
 ---
@@ -293,10 +293,10 @@ void JSONTokenPrint(JSONToken *, bool)
 
 ---
 
-### FreeJSONToken
+### JSONTokenFree
 
 ```cpp
-void FreeJSONToken(JSONToken *)
+void JSONTokenFree(JSONToken *)
 ```
 
 ---

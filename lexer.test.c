@@ -6,10 +6,174 @@
 
 #include "./json.h"
 
-static void testJSONLexerInit()
+#define ASSERT_TOKEN(expected_type, msg) \
+    token = JSONLex(lexer);              \
+    TestCaseVerify(true, msg, token != NULL && token->type == expected_type)
+
+#define ASSERT_TOKEN_WITH_VAL(expected_type, expected_val, msg)     \
+    token = JSONLex(lexer);                                         \
+    TestCaseVerify(true, msg,                                       \
+                   token != NULL && token->type == expected_type && \
+                       token->literal != NULL &&                    \
+                       strcmp(token->literal, expected_val) == 0)
+
+static void testOnlyArray()
+{
+    FILE *file_ptr = fopen("./testfiles/only/array.json", "rb");
+    TestCaseVerify(true, "File opened successfully", file_ptr != NULL);
+    if (!file_ptr)
+    {
+        return;
+    }
+
+    JSONLexer *lexer = JSONLexerInit(file_ptr);
+    JSONToken *token = NULL;
+
+    ASSERT_TOKEN(JSONTokenStartStream, "Start");
+    ASSERT_TOKEN(JSONTokenOpenBracket, "[");
+    ASSERT_TOKEN(JSONTokenCloseBracket, "]");
+    ASSERT_TOKEN(JSONTokenEndStream, "Ensure end of stream is found");
+
+    JSONLexerFree(lexer);
+    fclose(file_ptr);
+}
+
+static void testOnlyBoolTrue()
+{
+    FILE *file_ptr = fopen("./testfiles/only/bool-true.json", "rb");
+    TestCaseVerify(true, "File opened successfully", file_ptr != NULL);
+    if (!file_ptr)
+    {
+        return;
+    }
+
+    JSONLexer *lexer = JSONLexerInit(file_ptr);
+    JSONToken *token = NULL;
+
+    ASSERT_TOKEN(JSONTokenStartStream, "Start");
+    ASSERT_TOKEN(JSONTokenBoolTrue, "true");
+    ASSERT_TOKEN(JSONTokenEndStream, "Ensure end of stream is found");
+
+    JSONLexerFree(lexer);
+    fclose(file_ptr);
+}
+
+static void testOnlyBoolFalse()
+{
+    FILE *file_ptr = fopen("./testfiles/only/bool-false.json", "rb");
+    TestCaseVerify(true, "File opened successfully", file_ptr != NULL);
+    if (!file_ptr)
+    {
+        return;
+    }
+
+    JSONLexer *lexer = JSONLexerInit(file_ptr);
+    JSONToken *token = NULL;
+
+    ASSERT_TOKEN(JSONTokenStartStream, "Start");
+    ASSERT_TOKEN(JSONTokenBoolFalse, "false");
+    ASSERT_TOKEN(JSONTokenEndStream, "Ensure end of stream is found");
+
+    JSONLexerFree(lexer);
+    fclose(file_ptr);
+}
+
+static void testOnlyNULL()
+{
+    FILE *file_ptr = fopen("./testfiles/only/null.json", "rb");
+    TestCaseVerify(true, "File opened successfully", file_ptr != NULL);
+    if (!file_ptr)
+    {
+        return;
+    }
+
+    JSONLexer *lexer = JSONLexerInit(file_ptr);
+    JSONToken *token = NULL;
+
+    ASSERT_TOKEN(JSONTokenStartStream, "Start");
+    ASSERT_TOKEN(JSONTokenNULL, "null");
+    ASSERT_TOKEN(JSONTokenEndStream, "Ensure end of stream is found");
+
+    JSONLexerFree(lexer);
+    fclose(file_ptr);
+}
+
+static void testOnlyNumberFloat()
+{
+    FILE *file_ptr = fopen("./testfiles/only/number-float.json", "rb");
+    TestCaseVerify(true, "File opened successfully", file_ptr != NULL);
+    if (!file_ptr)
+    {
+        return;
+    }
+
+    JSONLexer *lexer = JSONLexerInit(file_ptr);
+    JSONToken *token = NULL;
+
+    ASSERT_TOKEN(JSONTokenStartStream, "Start");
+    ASSERT_TOKEN_WITH_VAL(JSONTokenNumber, "1.1", "number should be 1.1");
+    ASSERT_TOKEN(JSONTokenEndStream, "Ensure end of stream is found");
+
+    JSONLexerFree(lexer);
+    fclose(file_ptr);
+}
+
+static void testOnlyNumberInt()
+{
+    FILE *file_ptr = fopen("./testfiles/only/number-int.json", "rb");
+    TestCaseVerify(true, "File opened successfully", file_ptr != NULL);
+    if (!file_ptr)
+    {
+        return;
+    }
+
+    JSONLexer *lexer = JSONLexerInit(file_ptr);
+    JSONToken *token = NULL;
+
+    ASSERT_TOKEN(JSONTokenStartStream, "Start");
+    ASSERT_TOKEN_WITH_VAL(JSONTokenNumber, "1", "number should be 1");
+    ASSERT_TOKEN(JSONTokenEndStream, "Ensure end of stream is found");
+
+    JSONLexerFree(lexer);
+    fclose(file_ptr);
+}
+
+static void testOnlyObject()
+{
+    FILE *file_ptr = fopen("./testfiles/only/object.json", "rb");
+    TestCaseVerify(true, "File opened successfully", file_ptr != NULL);
+    if (!file_ptr)
+    {
+        return;
+    }
+
+    JSONLexer *lexer = JSONLexerInit(file_ptr);
+    JSONToken *token = NULL;
+
+    ASSERT_TOKEN(JSONTokenStartStream, "Start");
+    ASSERT_TOKEN(JSONTokenOpenCurlyBrace, "{");
+    ASSERT_TOKEN(JSONTokenCloseCurlyBrace, "}");
+    ASSERT_TOKEN(JSONTokenEndStream, "Ensure end of stream is found");
+
+    JSONLexerFree(lexer);
+    fclose(file_ptr);
+}
+
+static void testOnly()
+{
+    testOnlyArray();
+    testOnlyBoolTrue();
+    testOnlyBoolFalse();
+    testOnlyNULL();
+    testOnlyNumberFloat();
+    testOnlyNumberInt();
+    testOnlyObject();
+}
+
+[[maybe_unused]] static void testJSONLexerInit()
 {
     // char *input_str = strdup("{\"hi\": \"bye\"}");
-    char *input_str = strdup("{\"hi\": {}}");
+    char *input_str = strdup("[1,1,1,1,1,1,1]");
     size_t input_str_len = strlen(input_str);
     FILE *file_ptr = fmemopen((void *)input_str,
                               input_str_len == 0 ? 1 : input_str_len, "rb");
@@ -18,5 +182,5 @@ static void testJSONLexerInit()
 
 extern void TestLexer()
 {
-    testJSONLexerInit();
+    testOnly();
 }

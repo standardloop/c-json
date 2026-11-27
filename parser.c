@@ -49,20 +49,19 @@ extern JSONParser *JSONParserInit(FILE *file_ptr)
 
 extern void FreeJSONParser(JSONParser *parser)
 {
-
     if (parser != NULL)
     {
         if (parser->lexer != NULL)
         {
-            FreeJSONLexer(parser->lexer);
+            JSONLexerFree(parser->lexer);
         }
         if (parser->current_token != NULL)
         {
-            FreeJSONToken(parser->current_token);
+            JSONTokenFree(parser->current_token);
         }
         if (parser->peek_token != NULL)
         {
-            FreeJSONToken(parser->peek_token);
+            JSONTokenFree(parser->peek_token);
         }
         free(parser);
     }
@@ -89,7 +88,7 @@ static void nextJSONToken(JSONParser *parser)
     {
         return;
     }
-    FreeJSONToken(parser->current_token);
+    JSONTokenFree(parser->current_token);
     parser->current_token = parser->peek_token;
     if (parser->current_token != NULL)
     {
