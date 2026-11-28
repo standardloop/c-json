@@ -617,14 +617,13 @@ extern void JSONTokenFree(JSONToken *token)
         return;
     }
 
-    // if (token->type == JSONTokenString || token->type == JSONTokenNumber ||
-    //     token->type == JSONTokenBool || token->type == JSONTokenNULL)
-    // {
-    //     if (token->literal != NULL)
-    //     {
-    //         free(token->literal);
-    //     }
-    // }
+    if (token->type == JSONTokenString || token->type == JSONTokenNumber)
+    {
+        if (token->literal != NULL)
+        {
+            free(token->literal);
+        }
+    }
     free(token);
 }
 
