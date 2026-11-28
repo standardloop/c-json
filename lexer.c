@@ -662,7 +662,6 @@ extern void JSONLexerDebugTest(FILE *file_ptr)
         //     printf("JSON is invalid!\n");
         //     return NULL;
         // }
-
         JSONTokenFree(token);
     }
     JSONLexerFree(lexer);

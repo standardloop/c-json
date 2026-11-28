@@ -6,18 +6,20 @@
 
 #include "./json.h"
 
-#define ASSERT_TOKEN(expected_type, msg) \
-    token = JSONLex(lexer);              \
-    TestCaseVerify(true, msg, token != NULL && token->type == expected_type)
+#define ASSERT_TOKEN(expected_type, msg)                                      \
+    token = JSONLex(lexer);                                                   \
+    TestCaseVerify(true, msg, token != NULL && token->type == expected_type); \
+    JSONTokenFree(token);
 
 #define ASSERT_TOKEN_WITH_VAL(expected_type, expected_val, msg)     \
     token = JSONLex(lexer);                                         \
     TestCaseVerify(true, msg,                                       \
                    token != NULL && token->type == expected_type && \
                        token->literal != NULL &&                    \
-                       strcmp(token->literal, expected_val) == 0)
+                       strcmp(token->literal, expected_val) == 0);  \
+    JSONTokenFree(token);
 
-static void testOnlyArray()
+[[maybe_unused]] static void testOnlyArray()
 {
     FILE *file_ptr = fopen("./testfiles/only/array.json", "rb");
     TestCaseVerify(true, "File opened successfully", file_ptr != NULL);
@@ -38,7 +40,7 @@ static void testOnlyArray()
     fclose(file_ptr);
 }
 
-static void testOnlyBoolTrue()
+[[maybe_unused]] static void testOnlyBoolTrue()
 {
     FILE *file_ptr = fopen("./testfiles/only/bool-true.json", "rb");
     TestCaseVerify(true, "File opened successfully", file_ptr != NULL);
@@ -58,7 +60,7 @@ static void testOnlyBoolTrue()
     fclose(file_ptr);
 }
 
-static void testOnlyBoolFalse()
+[[maybe_unused]] static void testOnlyBoolFalse()
 {
     FILE *file_ptr = fopen("./testfiles/only/bool-false.json", "rb");
     TestCaseVerify(true, "File opened successfully", file_ptr != NULL);
@@ -78,7 +80,7 @@ static void testOnlyBoolFalse()
     fclose(file_ptr);
 }
 
-static void testOnlyNULL()
+[[maybe_unused]] static void testOnlyNULL()
 {
     FILE *file_ptr = fopen("./testfiles/only/null.json", "rb");
     TestCaseVerify(true, "File opened successfully", file_ptr != NULL);
@@ -98,7 +100,7 @@ static void testOnlyNULL()
     fclose(file_ptr);
 }
 
-static void testOnlyNumberFloat()
+[[maybe_unused]] static void testOnlyNumberFloat()
 {
     FILE *file_ptr = fopen("./testfiles/only/number-float.json", "rb");
     TestCaseVerify(true, "File opened successfully", file_ptr != NULL);
@@ -118,7 +120,7 @@ static void testOnlyNumberFloat()
     fclose(file_ptr);
 }
 
-static void testOnlyNumberInt()
+[[maybe_unused]] static void testOnlyNumberInt()
 {
     FILE *file_ptr = fopen("./testfiles/only/number-int.json", "rb");
     TestCaseVerify(true, "File opened successfully", file_ptr != NULL);
@@ -138,7 +140,7 @@ static void testOnlyNumberInt()
     fclose(file_ptr);
 }
 
-static void testOnlyObject()
+[[maybe_unused]] static void testOnlyObject()
 {
     FILE *file_ptr = fopen("./testfiles/only/object.json", "rb");
     TestCaseVerify(true, "File opened successfully", file_ptr != NULL);
@@ -159,7 +161,7 @@ static void testOnlyObject()
     fclose(file_ptr);
 }
 
-static void testOnly()
+[[maybe_unused]] static void testOnly()
 {
     testOnlyArray();
     testOnlyBoolTrue();
@@ -180,7 +182,7 @@ static void testOnly()
     JSONLexerDebugTest(file_ptr);
 }
 
-static void testAllArrayStart()
+[[maybe_unused]] static void testAllArrayStart()
 {
     FILE *file_ptr = fopen("./testfiles/all/array-start.json", "rb");
     TestCaseVerify(true, "File opened successfully", file_ptr != NULL);
@@ -220,7 +222,7 @@ static void testAllArrayStart()
     fclose(file_ptr);
 }
 
-static void testAllObjectStart()
+[[maybe_unused]] static void testAllObjectStart()
 {
     FILE *file_ptr = fopen("./testfiles/all/obj-start.json", "rb");
     TestCaseVerify(true, "File opened successfully", file_ptr != NULL);
@@ -269,7 +271,7 @@ static void testAllObjectStart()
     fclose(file_ptr);
 }
 
-static void testAll()
+[[maybe_unused]] static void testAll()
 {
     testAllArrayStart();
     testAllObjectStart();
