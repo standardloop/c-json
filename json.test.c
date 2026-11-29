@@ -186,10 +186,18 @@ static void testJSONFromFile()
     //     test = NULL;
 }
 
+[[maybe_unused]] static void testJSONOnlyArray()
+{
+    JSON *json = JSONFromFile("./testfiles/only/array.json");
+    JSONPrint(json);
+    JSONFree(json);
+}
+
 extern void TestJSON()
 {
     testJSONSimple();
     testJSONInit();
     testStringToJSON();
     testJSONFromFile();
+    testJSONOnlyArray();
 }
