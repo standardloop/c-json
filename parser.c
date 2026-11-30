@@ -528,7 +528,8 @@ static Item *parse(JSONParser *parser)
     }
     else if (parser->current_token->type == JSONTokenNULL)
     {
-        // printf("test\n");
+        // Log(TRACE, "line: %d parser->current_token->type == JSONTokenNULL",
+        //     __LINE__);
         return_value = ItemInit(NullInit(), &SL_COLLECTIONS_TYPE_NULL,
                                 &ItemValueNullOperations);
     }

@@ -189,7 +189,7 @@ static void testJSONFromFile()
 [[maybe_unused]] static void testJSONOnlyArray()
 {
     JSON *json = JSONFromFile("./testfiles/only/array.json");
-    // JSONPrint(json);
+    JSONPrint(json);
     JSONFree(json);
 }
 
@@ -230,10 +230,10 @@ static void testJSONFromFile()
 
 static void testJSONOnly()
 {
-    // testJSONOnlyArray();
+    testJSONOnlyArray();
     // testJSONOnlyBoolTrue();
     // testJSONOnlyBoolFalse();
-    testJSONOnlyNull();
+    // testJSONOnlyNull();
     // testJSONOnlyNumberFloat();
     // testJSONOnlyNumberInt();
     // testJSONOnlyObject();
