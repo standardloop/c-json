@@ -5,7 +5,7 @@
 
 #include "./json.h"
 
-static void testJSONSimple()
+[[maybe_unused]] static void testJSONSimple()
 {
     //     JSONValue *json_v = JSONValueInit(JSONSTRING_t, strdup("testing"));
     //     TestCaseVerify(true, "Ensure JSONValueInit returns a non null value",
@@ -44,7 +44,7 @@ static void testJSONSimple()
     //     JSONFree(json_2);
 }
 
-static void testJSONInit()
+[[maybe_unused]] static void testJSONInit()
 {
     // // printf("testJSONInit\n");
     // JSON *test = JSONInit();
@@ -57,7 +57,7 @@ static void testJSONInit()
     // JSONFree(test);
 }
 
-static void testStringToJSON()
+[[maybe_unused]] static void testStringToJSON()
 {
     //     // printf("testStringToJSON\n");
     //     // test 1
@@ -119,7 +119,7 @@ static void testStringToJSON()
     //     JSONFree(test_json);
 }
 
-static void testJSONFromFile()
+[[maybe_unused]] static void testJSONFromFile()
 {
     //     // printf("testJSONFromFile\n");
     //     JSON *test = NULL;
@@ -189,7 +189,7 @@ static void testJSONFromFile()
 [[maybe_unused]] static void testJSONOnlyArray()
 {
     JSON *json = JSONFromFile("./testfiles/only/array.json");
-    JSONPrint(json);
+    // JSONPrint(json);
     JSONFree(json);
 }
 
@@ -210,7 +210,7 @@ static void testJSONFromFile()
 [[maybe_unused]] static void testJSONOnlyNull()
 {
     JSON *json = JSONFromFile("./testfiles/only/null.json");
-    JSONPrint(json);
+    // JSONPrint(json);
     JSONFree(json);
 }
 
@@ -228,15 +228,30 @@ static void testJSONFromFile()
     JSONFree(json);
 }
 
+[[maybe_unused]] static void testJSONOnlyObject()
+{
+    JSON *json = JSONFromFile("./testfiles/only/object.json");
+    JSONPrint(json);
+    JSONFree(json);
+}
+
+[[maybe_unused]] static void testJSONOnlyString()
+{
+    JSON *json = JSONFromFile("./testfiles/only/string.json");
+    JSONPrint(json);
+    JSONFree(json);
+}
+
 static void testJSONOnly()
 {
-    testJSONOnlyArray();
+    // testJSONOnlyArray();
     // testJSONOnlyBoolTrue();
     // testJSONOnlyBoolFalse();
     // testJSONOnlyNull();
     // testJSONOnlyNumberFloat();
     // testJSONOnlyNumberInt();
     // testJSONOnlyObject();
+    testJSONOnlyString();
 }
 
 [[maybe_unused]] static void testPlayground()
@@ -248,10 +263,10 @@ static void testJSONOnly()
 
 extern void TestJSON()
 {
-    testJSONSimple();
-    testJSONInit();
-    testStringToJSON();
-    testJSONFromFile();
+    // testJSONSimple();
+    // testJSONInit();
+    // testStringToJSON();
+    // testJSONFromFile();
     testJSONOnly();
     // testPlayground();
 }

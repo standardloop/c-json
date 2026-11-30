@@ -21,7 +21,6 @@ static bool parseListErrorHelper(JSONParser *);
 
 static Item *parseObj(JSONParser *);
 static bool parseObjErrorHelper(JSONParser *);
-static bool parseObjLoopChecker(JSONParser *);
 
 static Item *parseNumber(JSONParser *);
 
@@ -203,10 +202,10 @@ static Item *parseList(JSONParser *parser)
     else
     {
         assert(parser->current_token->type == JSONTokenOpenBracket);
-        nextJSONToken(parser);
     }
     while (ALWAYS)
     {
+        nextJSONToken(parser);
         if (parser->current_token->type == JSONTokenCloseBracket)
         {
             if (parser->peek_token->type == JSONTokenComma)
@@ -229,6 +228,7 @@ static Item *parseList(JSONParser *parser)
         }
         if (parser->current_token->type == JSONTokenComma)
         {
+            Log(TRACE, "found a comma, checking if peek token is valud...");
             if (parser->peek_token->type == JSONTokenIllegal ||
                 parser->peek_token->type == JSONTokenEndStream ||
                 parser->peek_token->type == JSONTokenColon ||
@@ -249,14 +249,7 @@ static Item *parseList(JSONParser *parser)
                 nextJSONToken(parser);
             }
         }
-        // else
-        // {
-        //     JSONTokenPrint(parser->current_token, false);
-        //     JSONTokenPrint(parser->peek_token, false);
-        //     Log(FATAL, "list_value is NULL in function: %s line:%d",
-        //         __FUNCTION__, __LINE__);
-        //     exit(1);
-        // }
+
         Item *list_value = parse(parser);
         if (list_value == NULL)
         {
@@ -269,13 +262,14 @@ static Item *parseList(JSONParser *parser)
         }
         else
         {
+            Log(TRACE, "adding to the list...");
             ListAddLast(list, list_value);
         }
     }
     return list_item;
 }
 
-static bool parseObjErrorHelper(JSONParser *parser)
+[[maybe_unused]] static bool parseObjErrorHelper(JSONParser *parser)
 {
     if (parser->input_error)
     {
@@ -317,35 +311,9 @@ static bool parseObjErrorHelper(JSONParser *parser)
     return false;
 }
 
-static bool parseObjLoopChecker(JSONParser *parser)
-{
-    if (parser->current_token->type == JSONTokenCloseCurlyBrace &&
-        parser->peek_token->type == JSONTokenComma)
-    {
-        nextJSONToken(parser);
-        return true;
-    }
-    if (parser->current_token->type == JSONTokenCloseCurlyBrace &&
-        parser->peek_token->type == JSONTokenCloseCurlyBrace)
-    {
-        nextJSONToken(parser);
-        return true;
-    }
-    if (parser->current_token->type == JSONTokenCloseCurlyBrace &&
-        parser->peek_token->type == JSONTokenEndStream)
-    {
-        return true;
-    }
-    if (parser->current_token->type == JSONTokenCloseCurlyBrace &&
-        parser->peek_token->type == JSONTokenCloseBracket)
-    {
-        return true;
-    }
-    return false;
-}
-
 static Item *parseObj(JSONParser *parser)
 {
+    assert(parser->current_token->type == JSONTokenOpenCurlyBrace);
     if (parser == NULL)
     {
         return NULL;
@@ -354,49 +322,80 @@ static Item *parseObj(JSONParser *parser)
     HashMap *map = HashMapInitDefault();
     if (map == NULL)
     {
-        parser->memory_error = true;
-        parser->error_message = "[ERROR]: not enough memory for creating "
-                                "JSONHashMap inside parseObj";
+        Log(FATAL, "not enough memory for creating map inside parseObj");
         return NULL;
     }
     Item *map_item = ItemInit(map, &SL_COLLECTIONS_TYPE_HASHMAP,
                               &ItemValueHashMapOperations);
     if (map_item == NULL)
     {
-        parser->memory_error = true;
-        parser->error_message = "[ERROR]: not enough memory for creating "
-                                "JSONHashMap inside parseObj";
+        Log(FATAL, "not enough memory for creating map_item inside parseObj");
         return NULL;
+    }
+
+    if (parser->current_token->type == JSONTokenOpenCurlyBrace &&
+        parser->peek_token->type == JSONTokenCloseCurlyBrace)
+    {
+        nextJSONToken(parser);
+        return map_item;
+    }
+    else
+    {
+        assert(parser->current_token->type == JSONTokenOpenCurlyBrace);
+        nextJSONToken(parser);
     }
 
     while (ALWAYS)
     {
-        if (parseObjErrorHelper(parser))
+        // if (parseObjErrorHelper(parser))
+        // {
+        //     ItemFree(map_item);
+        //     // parser->input_error; // parseObjErrorHelper writes this value
+        //     // parser->error_message; // parseObjErrorHelper writes this
+        //     value return NULL;
+        // }
+
+        if (parser->current_token->type == JSONTokenCloseCurlyBrace)
         {
-            ItemFree(map_item);
-            // parser->input_error; // parseObjErrorHelper writes this value
-            // parser->error_message; // parseObjErrorHelper writes this value
-            return NULL;
+            if (parser->peek_token->type == JSONTokenComma)
+            {
+                nextJSONToken(parser);
+                break;
+            }
+            if (parser->peek_token->type == JSONTokenCloseCurlyBrace)
+            {
+                nextJSONToken(parser);
+                break;
+            }
+            if (parser->peek_token->type == JSONTokenEndStream)
+            {
+                break;
+            }
+            if (parser->peek_token->type == JSONTokenCloseBracket)
+            {
+                break;
+            }
         }
 
-        if (parseObjLoopChecker(parser))
-        {
-            break;
-        }
-
+        Log(TRACE, "trying to parse object key...");
         Item *obj_key = parse(parser);
-        if (obj_key != NULL &&
-            (obj_key->value == NULL ||
+        if (obj_key == NULL)
+        {
+            Log(FATAL, "obj_key == NULL line: %d", __LINE__);
+            exit(1);
+        }
+
+        if ((obj_key->value == NULL ||
              obj_key->type_id != &SL_COLLECTIONS_TYPE_STRING))
         {
             ItemFree(obj_key);
             ItemFree(map_item);
-            parser->input_error = true;
-            parser->error_message = "Object key must be a string";
+            // parser->input_error = true;
+            // parser->error_message = "Object key must be a string";
+            Log(FATAL, "Object key must be a string: %d", __LINE__);
             return NULL;
         }
-        // FIXME, maybe just else?
-        if (obj_key != NULL && obj_key->value != NULL)
+        else
         {
             if (parser->peek_token->type == JSONTokenColon)
             {
@@ -409,15 +408,18 @@ static Item *parseObj(JSONParser *parser)
                     parser->input_error = true;
                     parser->error_message =
                         "Invalid JSONToken after colon, expecting value";
+                    Log(FATAL,
+                        "Invalid JSONToken after colon, expecting value: %d",
+                        __LINE__);
                     return NULL;
                 }
                 Item *obj_value = parse(parser);
                 if (obj_value == NULL)
                 {
-                    // JSONTokenPrint(parser->current_token, false);
-                    // JSONTokenPrint(parser->peek_token, false);
-                    printf("FIXME\n");
-                    printf("this should never be NULL\n");
+                    JSONTokenPrint(parser->current_token, false);
+                    JSONTokenPrint(parser->peek_token, false);
+                    Log(FATAL, "line: %d", __LINE__);
+                    exit(1);
                 }
                 else
                 {
@@ -431,6 +433,7 @@ static Item *parseObj(JSONParser *parser)
                 ItemFree(map_item);
                 parser->input_error = true;
                 parser->error_message = "Colon not found after key";
+                Log(FATAL, "line: %d", __LINE__);
                 return NULL;
             }
             free(obj_key);
@@ -486,7 +489,6 @@ static Item *parse(JSONParser *parser)
         errno = EINVAL;
         return NULL;
     }
-    nextJSONToken(parser);
     Item *return_value = NULL;
 
     if (parser->current_token->type == JSONTokenOpenCurlyBrace)
@@ -595,11 +597,13 @@ extern JSON *JSONParse(JSONParser *parser)
     assert(parser->peek_token != NULL &&
            parser->peek_token->type == JSONTokenStartStream);
     nextJSONToken(parser);
+    assert(parser->current_token->type == JSONTokenStartStream);
+    nextJSONToken(parser);
 
     JSON *json = parse(parser);
     if (json == NULL)
     {
-        PrintErrorLine(parser);
+        // PrintErrorLine(parser);
         JSONParserPrintError(parser);
         JSONParserFree(parser);
         JSONFree(json);

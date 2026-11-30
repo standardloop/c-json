@@ -161,6 +161,27 @@
     fclose(file_ptr);
 }
 
+[[maybe_unused]] static void testOnlyString()
+{
+    FILE *file_ptr = fopen("./testfiles/only/string.json", "rb");
+    TestCaseVerify(true, "File opened successfully", file_ptr != NULL);
+    if (!file_ptr)
+    {
+        return;
+    }
+
+    JSONLexer *lexer = JSONLexerInit(file_ptr);
+    JSONToken *token = NULL;
+
+    ASSERT_TOKEN(JSONTokenStartStream, "Start");
+    ASSERT_TOKEN_WITH_VAL(JSONTokenString, "hello",
+                          "string should be \"hello\"");
+    ASSERT_TOKEN(JSONTokenEndStream, "Ensure end of stream is found");
+
+    JSONLexerFree(lexer);
+    fclose(file_ptr);
+}
+
 [[maybe_unused]] static void testOnly()
 {
     testOnlyArray();
@@ -170,6 +191,7 @@
     testOnlyNumberFloat();
     testOnlyNumberInt();
     testOnlyObject();
+    testOnlyString();
 }
 
 [[maybe_unused]] static void testJSONLexerInit()
