@@ -231,14 +231,14 @@
 [[maybe_unused]] static void testJSONOnlyObject()
 {
     JSON *json = JSONFromFile("./testfiles/only/object.json");
-    JSONPrint(json);
+    // JSONPrint(json);
     JSONFree(json);
 }
 
 [[maybe_unused]] static void testJSONOnlyString()
 {
     JSON *json = JSONFromFile("./testfiles/only/string.json");
-    JSONPrint(json);
+    // JSONPrint(json);
     JSONFree(json);
 }
 
@@ -251,7 +251,7 @@ static void testJSONOnly()
     // testJSONOnlyNumberFloat();
     // testJSONOnlyNumberInt();
     // testJSONOnlyObject();
-    testJSONOnlyString();
+    // testJSONOnlyString();
 }
 
 [[maybe_unused]] static void testPlayground()
@@ -268,5 +268,5 @@ extern void TestJSON()
     // testStringToJSON();
     // testJSONFromFile();
     testJSONOnly();
-    // testPlayground();
+    testPlayground();
 }

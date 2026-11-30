@@ -342,11 +342,11 @@ static Item *parseObj(JSONParser *parser)
     else
     {
         assert(parser->current_token->type == JSONTokenOpenCurlyBrace);
-        nextJSONToken(parser);
     }
 
     while (ALWAYS)
     {
+        nextJSONToken(parser);
         // if (parseObjErrorHelper(parser))
         // {
         //     ItemFree(map_item);
@@ -397,11 +397,12 @@ static Item *parseObj(JSONParser *parser)
         }
         else
         {
-            if (parser->peek_token->type == JSONTokenColon)
+            nextJSONToken(parser);
+            if (parser->current_token->type == JSONTokenColon)
             {
-                // printf("[JOSH]: %s\n", (char *)obj_key->value);
+                Log(TRACE, "Found a JSONTokenColon");
                 nextJSONToken(parser); // skip over colon
-                if (!IsJSONTokenValueType(parser->peek_token, true))
+                if (!IsJSONTokenValueType(parser->current_token, true))
                 {
                     ItemFree(obj_key);
                     ItemFree(map_item);
@@ -413,6 +414,12 @@ static Item *parseObj(JSONParser *parser)
                         __LINE__);
                     return NULL;
                 }
+                else
+                {
+                    Log(TRACE,
+                        "After colon, the next token looks like a legit value");
+                }
+                Log(TRACE, "Parsing value now...");
                 Item *obj_value = parse(parser);
                 if (obj_value == NULL)
                 {
@@ -423,6 +430,7 @@ static Item *parseObj(JSONParser *parser)
                 }
                 else
                 {
+                    Log(TRACE, "inserting into map....");
                     HashMapInsert(map,
                                   HashMapItemInit(obj_key->value, obj_value));
                 }
@@ -436,7 +444,7 @@ static Item *parseObj(JSONParser *parser)
                 Log(FATAL, "line: %d", __LINE__);
                 return NULL;
             }
-            free(obj_key);
+            free(obj_key); // just free the item, we keep the obj_key->value
         }
     }
     return map_item;
