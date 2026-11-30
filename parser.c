@@ -509,7 +509,7 @@ static Item *parse(JSONParser *parser)
     {
         // printf("JSONTokenString\n");
         return_value =
-            ItemInit(parser->current_token->literal,
+            ItemInit(StringInit(parser->current_token->literal),
                      &SL_COLLECTIONS_TYPE_STRING, &ItemValueStringOperations);
     }
     else if (parser->current_token->type == JSONTokenNumber)
