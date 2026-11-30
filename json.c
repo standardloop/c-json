@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include <standardloop/collections.h>
+#include <standardloop/logger.h>
 #include <standardloop/util.h>
 
 #include "./json.h"
@@ -16,7 +17,7 @@ extern JSON *JSONFromFile(char *file_name)
     FILE *file_ptr = fopen(file_name, "rb");
     if (file_ptr == NULL)
     {
-        // Log(FATAL, "file_ptr is NULL in %s", __FUNCTION__);
+        Log(FATAL, "file_ptr is NULL in %s", __FUNCTION__);
         exit(1);
     }
     // Log(TRACE, "%s", __FUNCTION__);

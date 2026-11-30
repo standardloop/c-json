@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include <standardloop/collections.h>
+#include <standardloop/logger.h>
 
 #include "./json.h"
 
@@ -172,8 +173,7 @@ static inline bool parseListLoopChecker(JSONParser *parser)
         return true;
     }
     if (parser->current_token->type == JSONTokenCloseBracket &&
-        parser->peek_token->type == JSONTokenEndStream &&
-        parser->list_nested == 0)
+        parser->peek_token->type == JSONTokenEndStream)
     {
         return true;
     }
@@ -192,12 +192,14 @@ static inline bool parseListLoopChecker(JSONParser *parser)
 
 static Item *parseList(JSONParser *parser)
 {
+    assert(parser->current_token->type == JSONTokenOpenBracket);
     List *list = ListInitDefault();
     if (list == NULL)
     {
-        parser->memory_error = true;
-        parser->error_message = "[ERROR]: not enough memory for creating "
-                                "DynamicArray inside parseList";
+        // parser->memory_error = true;
+        // parser->error_message = "[ERROR]: not enough memory for creating "
+        //                         "DynamicArray inside parseList";
+        Log(FATAL, "function: %s line: %d", __FUNCTION__, __LINE__);
         return NULL;
     }
     Item *list_item =
@@ -205,13 +207,28 @@ static Item *parseList(JSONParser *parser)
 
     if (list_item == NULL)
     {
-        parser->memory_error = true;
-        parser->error_message = "[ERROR]: not enough memory for creating "
-                                "DynamicArray inside parseList";
+        // parser->memory_error = true;
+        // parser->error_message = "[ERROR]: not enough memory for creating "
+        //                         "DynamicArray inside parseList";
+        Log(FATAL, "function: %s line: %d", __FUNCTION__, __LINE__);
         return NULL;
+    }
+
+    // if it is an empty array
+    // []
+    // just return now
+    if (parser->current_token->type == JSONTokenOpenBracket &&
+        parser->peek_token->type == JSONTokenCloseBracket)
+    {
+        nextJSONToken(parser);
+        return list_item;
     }
     while (ALWAYS)
     {
+        if (parseListLoopChecker(parser))
+        {
+            break;
+        }
         Item *list_value = parse(parser);
         if (parseListErrorHelper(parser))
         {
@@ -223,15 +240,15 @@ static Item *parseList(JSONParser *parser)
         if (list_value == NULL)
         {
             // JSONTokenPrint(parser->current_token, false);
+            JSONTokenPrint(parser->current_token, false);
+            JSONTokenPrint(parser->peek_token, false);
+            Log(FATAL, "list_value is NULL in function: %s line:%d",
+                __FUNCTION__, __LINE__);
             exit(1);
         }
         else
         {
             ListAddLast(list, list_value);
-        }
-        if (parseListLoopChecker(parser))
-        {
-            break;
         }
     }
     return list_item;
