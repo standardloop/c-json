@@ -189,6 +189,59 @@ static void testJSONFromFile()
 [[maybe_unused]] static void testJSONOnlyArray()
 {
     JSON *json = JSONFromFile("./testfiles/only/array.json");
+    // JSONPrint(json);
+    JSONFree(json);
+}
+
+[[maybe_unused]] static void testJSONOnlyBoolTrue()
+{
+    JSON *json = JSONFromFile("./testfiles/only/bool-true.json");
+    // JSONPrint(json);
+    JSONFree(json);
+}
+
+[[maybe_unused]] static void testJSONOnlyBoolFalse()
+{
+    JSON *json = JSONFromFile("./testfiles/only/bool-false.json");
+    // JSONPrint(json);
+    JSONFree(json);
+}
+
+[[maybe_unused]] static void testJSONOnlyNull()
+{
+    JSON *json = JSONFromFile("./testfiles/only/null.json");
+    JSONPrint(json);
+    JSONFree(json);
+}
+
+[[maybe_unused]] static void testJSONOnlyNumberInt()
+{
+    JSON *json = JSONFromFile("./testfiles/only/number-int.json");
+    // JSONPrint(json);
+    JSONFree(json);
+}
+
+[[maybe_unused]] static void testJSONOnlyNumberFloat()
+{
+    JSON *json = JSONFromFile("./testfiles/only/number-float.json");
+    // JSONPrint(json);
+    JSONFree(json);
+}
+
+static void testJSONOnly()
+{
+    // testJSONOnlyArray();
+    // testJSONOnlyBoolTrue();
+    // testJSONOnlyBoolFalse();
+    testJSONOnlyNull();
+    // testJSONOnlyNumberFloat();
+    // testJSONOnlyNumberInt();
+    // testJSONOnlyObject();
+}
+
+[[maybe_unused]] static void testPlayground()
+{
+    JSON *json = JSONFromFile("./testfiles/playground.json");
     JSONPrint(json);
     JSONFree(json);
 }
@@ -199,5 +252,6 @@ extern void TestJSON()
     testJSONInit();
     testStringToJSON();
     testJSONFromFile();
-    testJSONOnlyArray();
+    testJSONOnly();
+    // testPlayground();
 }

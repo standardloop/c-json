@@ -80,7 +80,7 @@
     fclose(file_ptr);
 }
 
-[[maybe_unused]] static void testOnlyNULL()
+[[maybe_unused]] static void testOnlyNull()
 {
     FILE *file_ptr = fopen("./testfiles/only/null.json", "rb");
     TestCaseVerify(true, "File opened successfully", file_ptr != NULL);
@@ -166,7 +166,7 @@
     testOnlyArray();
     testOnlyBoolTrue();
     testOnlyBoolFalse();
-    testOnlyNULL();
+    testOnlyNull();
     testOnlyNumberFloat();
     testOnlyNumberInt();
     testOnlyObject();

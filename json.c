@@ -14,6 +14,7 @@
 
 extern JSON *JSONFromFile(char *file_name)
 {
+    Log(TRACE, "%s with args file_name: %s", __FUNCTION__, file_name);
     FILE *file_ptr = fopen(file_name, "rb");
     if (file_ptr == NULL)
     {

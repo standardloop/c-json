@@ -1,3 +1,4 @@
+#include <_stdio.h>
 #include <assert.h>
 #include <ctype.h>
 #include <errno.h>
@@ -11,11 +12,12 @@
 
 #include "./json.h"
 
+#define ENTER_FUNC_LOG Log(TRACE, "entering %s...", __PRETTY_FUNCTION__);
+
 static void nextJSONToken(JSONParser *);
 static JSON *parse(JSONParser *);
 static Item *parseList(JSONParser *);
 static bool parseListErrorHelper(JSONParser *);
-static bool parseListLoopChecker(JSONParser *);
 
 static Item *parseObj(JSONParser *);
 static bool parseObjErrorHelper(JSONParser *);
@@ -113,7 +115,7 @@ static void nextJSONToken(JSONParser *parser)
     parser->peek_token = JSONLex(parser->lexer);
 }
 
-static bool parseListErrorHelper(JSONParser *parser)
+[[maybe_unused]] static bool parseListErrorHelper(JSONParser *parser)
 {
     // printf("%lld\n", parser->list_nested);
     if (parser->input_error == true)
@@ -164,35 +166,10 @@ static bool parseListErrorHelper(JSONParser *parser)
     return false;
 }
 
-static inline bool parseListLoopChecker(JSONParser *parser)
-{
-    if (parser->current_token->type == JSONTokenCloseBracket &&
-        parser->peek_token->type == JSONTokenComma)
-    {
-        nextJSONToken(parser); // skip comma
-        return true;
-    }
-    if (parser->current_token->type == JSONTokenCloseBracket &&
-        parser->peek_token->type == JSONTokenEndStream)
-    {
-        return true;
-    }
-    if (parser->current_token->type == JSONTokenCloseBracket &&
-        parser->peek_token->type == JSONTokenCloseCurlyBrace)
-    {
-        return true;
-    }
-    if (parser->current_token->type == JSONTokenCloseBracket &&
-        parser->peek_token->type == JSONTokenCloseBracket)
-    {
-        return true;
-    }
-    return false;
-}
-
 static Item *parseList(JSONParser *parser)
 {
     assert(parser->current_token->type == JSONTokenOpenBracket);
+
     List *list = ListInitDefault();
     if (list == NULL)
     {
@@ -223,20 +200,64 @@ static Item *parseList(JSONParser *parser)
         nextJSONToken(parser);
         return list_item;
     }
+    else
+    {
+        assert(parser->current_token->type == JSONTokenOpenBracket);
+        nextJSONToken(parser);
+    }
     while (ALWAYS)
     {
-        if (parseListLoopChecker(parser))
+        if (parser->current_token->type == JSONTokenCloseBracket)
         {
-            break;
+            if (parser->peek_token->type == JSONTokenComma)
+            {
+                nextJSONToken(parser); // skip comma
+                break;
+            }
+            if (parser->peek_token->type == JSONTokenEndStream)
+            {
+                break;
+            }
+            if (parser->peek_token->type == JSONTokenCloseCurlyBrace)
+            {
+                break;
+            }
+            if (parser->peek_token->type == JSONTokenCloseBracket)
+            {
+                break;
+            }
         }
+        if (parser->current_token->type == JSONTokenComma)
+        {
+            if (parser->peek_token->type == JSONTokenIllegal ||
+                parser->peek_token->type == JSONTokenEndStream ||
+                parser->peek_token->type == JSONTokenColon ||
+                parser->peek_token->type == JSONTokenComma ||
+                parser->peek_token->type == JSONTokenCloseBracket ||
+                parser->peek_token->type == JSONTokenCloseCurlyBrace)
+            {
+                Log(FATAL, "comma is incorrect: %s line:%d", __FUNCTION__,
+                    __LINE__);
+                ItemFree(list_item);
+                // parser->input_error; // parseListErrorHelper writes this
+                // value parser->input_error; // parseListErrorHelper writes
+                // this value
+                return NULL;
+            }
+            else
+            {
+                nextJSONToken(parser);
+            }
+        }
+        // else
+        // {
+        //     JSONTokenPrint(parser->current_token, false);
+        //     JSONTokenPrint(parser->peek_token, false);
+        //     Log(FATAL, "list_value is NULL in function: %s line:%d",
+        //         __FUNCTION__, __LINE__);
+        //     exit(1);
+        // }
         Item *list_value = parse(parser);
-        if (parseListErrorHelper(parser))
-        {
-            ItemFree(list_item);
-            // parser->input_error; // parseListErrorHelper writes this value
-            // parser->input_error; // parseListErrorHelper writes this value
-            return NULL;
-        }
         if (list_value == NULL)
         {
             // JSONTokenPrint(parser->current_token, false);
@@ -418,60 +439,6 @@ static Item *parseObj(JSONParser *parser)
     return map_item;
 }
 
-// // Can this be combined with JSONValueInit?
-// static JSONValue *initQuickJSONValue(enum JSONValueType value_type, void
-// *value)
-// {
-//     JSONValue *json_value = malloc(sizeof(JSONValue));
-//     if (json_value == NULL)
-//     {
-//         return NULL;
-//     }
-//     if (value_type == JSONSTRING_t)
-//     {
-//         json_value->str = value;
-//     }
-//     else if (value_type == JSONNULL_t)
-//     {
-//         free(value);
-//     }
-//     else if (value_type == JSONBOOL_t)
-//     {
-//         bool *new_bool = malloc(sizeof(bool));
-//         if (((char *)value)[0] == 't')
-//         {
-//             *new_bool = true;
-//         }
-//         else
-//         {
-//             *new_bool = false;
-//         }
-//         json_value->boolean = new_bool;
-//         free(value);
-//     }
-//     else if (value_type == JSONNUMBER_DOUBLE_t)
-//     {
-//         double *new_double = malloc(sizeof(double));
-//         *new_double = atof((char *)value);
-//         json_value->num_double = new_double;
-//         free(value);
-//     }
-//     else if (value_type == JSONNUMBER_INT_t)
-//     {
-//         int64_t *new_int = malloc(sizeof(int64_t));
-//         *new_int = (int64_t)atof((char *)value);
-//         json_value->num_int = new_int;
-//         free(value);
-//     }
-//     else
-//     {
-//         // json_value->value = NULL;
-//         // free(value); // FIXME
-//     }
-//     json_value->value_type = value_type;
-//     return json_value;
-// }
-
 static bool isCharInString(const char *input_str, char checker)
 {
     while (*input_str != NULL_CHAR)
@@ -487,10 +454,10 @@ static bool isCharInString(const char *input_str, char checker)
 
 static Item *parseNumber(JSONParser *parser)
 {
-    if (parser == NULL)
-    {
-        return NULL;
-    }
+    ENTER_FUNC_LOG
+    assert(parser != NULL);
+    assert(parser->current_token->type == JSONTokenNumber);
+    // JSONTokenPrint(parser->current_token, true);
     // FIXME:
     // there is an issue here where number such as 1e-2 are actually decimals
     // For now all scientific notation with be made into a floating point
@@ -498,22 +465,17 @@ static Item *parseNumber(JSONParser *parser)
         isCharInString(parser->current_token->literal, 'e') ||
         isCharInString(parser->current_token->literal, 'E'))
     {
-        char *value = parser->current_token->literal;
-        double *new_double = malloc(sizeof(double));
-        *new_double = atof((char *)value);
-
-        free(value);
-        return ItemInit(new_double, &SL_COLLECTIONS_TYPE_DOUBLE,
-                        &ItemValueDoubleOperations);
+        // Log(TRACE, "found a double number");
+        return ItemInit(
+            DoubleInit(atof((char *)parser->current_token->literal)),
+            &SL_COLLECTIONS_TYPE_DOUBLE, &ItemValueDoubleOperations);
     }
     else
     {
-        char *value = parser->current_token->literal;
-        int *new_int = malloc(sizeof(int));
-        *new_int = (int)atof((char *)value);
-        free(value);
-        return ItemInit(new_int, &SL_COLLECTIONS_TYPE_INT,
-                        &ItemValueIntOperations);
+        // Log(TRACE, "found an integer number");
+        return ItemInit(
+            IntInit((int)atof((char *)parser->current_token->literal)),
+            &SL_COLLECTIONS_TYPE_INT, &ItemValueIntOperations);
     }
 }
 
@@ -529,26 +491,17 @@ static Item *parse(JSONParser *parser)
 
     if (parser->current_token->type == JSONTokenOpenCurlyBrace)
     {
-        // printf("Parsing Object!\n");
-        // parser->obj_nested++;
         return_value = parseObj(parser);
     }
     else if (parser->current_token->type == JSONTokenCloseCurlyBrace)
     {
-        // printf("found a JSONTokenCloseBracket\n");
-        // parser->obj_nested--;
     }
     else if (parser->current_token->type == JSONTokenOpenBracket)
     {
-        // printf("Parsing List!\n");
-        // parser->list_nested++;
-        // JSONTokenPrint(parser->peek_token, false);
         return_value = parseList(parser);
     }
     else if (parser->current_token->type == JSONTokenCloseBracket)
     {
-        // printf("found a JSONTokenCloseBracket\n");
-        // parser->list_nested--;
     }
     else if (parser->current_token->type == JSONTokenString)
     {
@@ -559,6 +512,8 @@ static Item *parse(JSONParser *parser)
     }
     else if (parser->current_token->type == JSONTokenNumber)
     {
+        // Log(TRACE, "line: %d parser->current_token->type == JSONTokenNumber",
+        //     __LINE__);
         return_value = parseNumber(parser);
     }
     else if (parser->current_token->type == JSONTokenBoolTrue)

@@ -68,3 +68,4 @@ lab-sanitize
 hold.c
 doxygen/
 test-sanitize
+testfiles/playground.json
