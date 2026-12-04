@@ -22,70 +22,22 @@
 #define JSON_NULL "null"
 /// @endcond
 
-/**
- * @brief The JSONValueType enum that stores the types for JSON values.
- */
-enum JSONValueType
-{
-    /** Object. ex `{}`. */
-    JSONOBJ_t,
-    /** Integer Number. ex `1`. */
-    JSONNUMBER_INT_t,
-    /** Double Number. ex `1.1`. */
-    JSONNUMBER_DOUBLE_t,
-    /** String. ex `"hello"`. */
-    JSONSTRING_t,
-    /** Boolean. ex `true`. */
-    JSONBOOL_t,
-    /** Null. ex `null`. */
-    JSONNULL_t,
-    /** List. ex `[]`. */
-    JSONLIST_t,
-};
+// extern ItemValueOperations ItemValueJSONValueOperations;
 
-typedef struct
-{
-    enum JSONValueType value_type;
-    union
-    {
-        List *list;
-        HashMap *obj;
-        int64_t *num_int;
-        double *num_double;
-        // void *null_json; // if null, then do need to hold it
-        char *str;
-        bool *boolean;
-    };
-} JSONValue;
-
-extern JSONValue *JSONValueBlankInit();
-extern JSONValue *JSONValueInit(enum JSONValueType value_type, void *value);
-
-extern char *JSONValueToString(void *value);
-extern void JSONValueFree(void *value);
-extern void JSONValuePrint(void *value);
-extern void *JSONValueDuplicate(void *value);
-
-extern ItemValueOperations ItemValueJSONValueOperations;
-
-typedef struct
-{
-    Item *root;
-} JSON;
+typedef Item JSON; // a single Item
 
 extern JSON *JSONInit();
 extern void JSONFree(JSON *json);
 extern void JSONPrint(JSON *json);
-extern JSONValue *JSONGetRoot(JSON *json);
 
 // ----
+extern JSON *StringToJSON(char *input_str, size_t input_str_len);
+extern JSON *JSONFromFile(char *file_name);
+extern char *JSONToString(JSON *json);
 
-extern JSON *JSONInit();
-extern JSON *StringToJSON(char *);
-extern JSON *JSONFromFile(char *);
-extern char *JSONToString(JSON *);
-
+/// @cond INTERNAL
 extern void TestJSON();
+/// @endcond
 // ————————— JSON END —————————
 
 // ————————— LEXER START —————————
@@ -99,7 +51,8 @@ extern void TestJSON();
 
 enum JSONTokenType
 {
-    JSONTokenEOF,
+    JSONTokenStartStream,
+    JSONTokenEndStream,
     JSONTokenColon,
     JSONTokenOpenCurlyBrace,
     JSONTokenCloseCurlyBrace,
@@ -108,9 +61,17 @@ enum JSONTokenType
     JSONTokenComma,
     JSONTokenString,
     JSONTokenNumber,
-    JSONTokenBool,
+    JSONTokenBoolTrue,
+    JSONTokenBoolFalse,
     JSONTokenNULL,
     JSONTokenIllegal,
+};
+
+enum JSONLexerState
+{
+    JSONLexerStateStartStream,
+    JSONLexerStateNormal,
+    JSONLexerStateFoundEOF,
 };
 
 typedef struct
@@ -122,27 +83,36 @@ typedef struct
     char *literal;
 } JSONToken;
 
+#define CHUNK_SIZE 4096
+#define BUFFER_SIZE (CHUNK_SIZE * 2)
+
 typedef struct
 {
-    char *input;
-    u_int32_t input_len;
-    char current_char;
-    u_int32_t position;
-    u_int32_t read_position;
+    FILE *file_ptr;
+    char buffer[BUFFER_SIZE];
+    size_t cursor;
+    size_t bytes_in_buffer;
     u_int32_t line;
+    char current_char;
+    bool eof_reached;
+    Stack *obj_list_stack;
+    enum JSONLexerState state;
 } JSONLexer;
 
-extern JSONLexer *JSONLexerInit(char *);
-extern void FreeJSONLexer(JSONLexer *);
+/// @cond INTERNAL
+extern void TestLexer();
+extern void JSONLexerDebugTest(FILE *file_ptr);
+/// @endcond
+
+extern JSONLexer *JSONLexerInit(FILE *file_ptr);
+extern void JSONLexerFree(JSONLexer *);
 extern JSONToken *JSONLex(JSONLexer *);
-extern void PrintJSONToken(JSONToken *, bool);
-extern void FreeJSONToken(JSONToken *);
+extern void JSONTokenPrint(JSONToken *, bool);
+extern void JSONTokenFree(JSONToken *);
 extern bool IsJSONTokenValueType(JSONToken *, bool);
 
-extern void JSONLexerDebugTest(char *, bool);
-
-extern JSONToken *NewJSONToken(enum JSONTokenType, u_int32_t, u_int32_t,
-                               u_int32_t, char *);
+extern JSONToken *JSONTokenInit(enum JSONTokenType, u_int32_t, u_int32_t,
+                                u_int32_t, char *);
 
 // ————————— LEXER END —————————
 
@@ -159,12 +129,11 @@ typedef struct
     int64_t obj_nested;
 } JSONParser;
 
-extern JSONParser *JSONParserInit(JSONLexer *);
+extern JSONParser *JSONParserInit(FILE *file_ptr);
 extern void PrintJSONParserError(JSONParser *);
-extern void FreeJSONParser(JSONParser *);
+extern void JSONParserFree(JSONParser *);
 extern void PrintJSONParserErrorLine(JSONParser *);
-extern void FreeJSONValue(JSONValue *, bool);
-extern JSON *ParseJSON(JSONParser *);
+extern JSON *JSONParse(JSONParser *);
 
 // ————————— PARSER END —————————
 

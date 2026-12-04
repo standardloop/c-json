@@ -4,10 +4,8 @@
 
 | Name                        | Description |
 | --------------------------- | ----------- |
-| [`JSON`](#json)             |             |
 | [`JSONLexer`](#jsonlexer)   |             |
 | [`JSONToken`](#jsontoken)   |             |
-| [`JSONValue`](#jsonvalue)   |             |
 | [`JSONParser`](#jsonparser) |             |
 
 ## Macros
@@ -68,27 +66,23 @@
 #define JSON_TOKEN_COMMA_STRING ","
 ```
 
-## Enumerations
+---
+
+### CHUNK_SIZE
+
+```cpp
+#define CHUNK_SIZE 4096
+```
 
 ---
 
-### JSONValueType
+### BUFFER_SIZE
 
 ```cpp
-enum JSONValueType
+#define BUFFER_SIZE (CHUNK_SIZE * 2)
 ```
 
-The [JSONValueType](#jsonvaluetype) enum that stores the types for JSON values.
-
-| Value                 | Description              |
-| --------------------- | ------------------------ |
-| `JSONOBJ_t`           | Object. ex `{}`.         |
-| `JSONNUMBER_INT_t`    | Integer Number. ex `1`.  |
-| `JSONNUMBER_DOUBLE_t` | Double Number. ex `1.1`. |
-| `JSONSTRING_t`        | String. ex `"hello"`.    |
-| `JSONBOOL_t`          | Boolean. ex `true`.      |
-| `JSONNULL_t`          | Null. ex `null`.         |
-| `JSONLIST_t`          | List. ex `[]`.           |
+## Enumerations
 
 ---
 
@@ -100,7 +94,8 @@ enum JSONTokenType
 
 | Value                      | Description |
 | -------------------------- | ----------- |
-| `JSONTokenEOF`             |             |
+| `JSONTokenStartStream`     |             |
+| `JSONTokenEndStream`       |             |
 | `JSONTokenColon`           |             |
 | `JSONTokenOpenCurlyBrace`  |             |
 | `JSONTokenCloseCurlyBrace` |             |
@@ -109,59 +104,36 @@ enum JSONTokenType
 | `JSONTokenComma`           |             |
 | `JSONTokenString`          |             |
 | `JSONTokenNumber`          |             |
-| `JSONTokenBool`            |             |
+| `JSONTokenBoolTrue`        |             |
+| `JSONTokenBoolFalse`       |             |
 | `JSONTokenNULL`            |             |
 | `JSONTokenIllegal`         |             |
 
+---
+
+### JSONLexerState
+
+```cpp
+enum JSONLexerState
+```
+
+| Value                       | Description |
+| --------------------------- | ----------- |
+| `JSONLexerStateStartStream` |             |
+| `JSONLexerStateNormal`      |             |
+| `JSONLexerStateFoundEOF`    |             |
+
+## Typedefs
+
+---
+
+### JSON
+
+```cpp
+using JSON = Item
+```
+
 ## Functions
-
----
-
-### JSONValueBlankInit
-
-```cpp
-JSONValue * JSONValueBlankInit()
-```
-
----
-
-### JSONValueInit
-
-```cpp
-JSONValue * JSONValueInit(enum JSONValueType value_type, void * value)
-```
-
----
-
-### JSONValueToString
-
-```cpp
-char * JSONValueToString(void * value)
-```
-
----
-
-### JSONValueFree
-
-```cpp
-void JSONValueFree(void * value)
-```
-
----
-
-### JSONValuePrint
-
-```cpp
-void JSONValuePrint(void * value)
-```
-
----
-
-### JSONValueDuplicate
-
-```cpp
-void * JSONValueDuplicate(void * value)
-```
 
 ---
 
@@ -189,18 +161,10 @@ void JSONPrint(JSON * json)
 
 ---
 
-### JSONGetRoot
-
-```cpp
-JSONValue * JSONGetRoot(JSON * json)
-```
-
----
-
 ### StringToJSON
 
 ```cpp
-JSON * StringToJSON(char *)
+JSON * StringToJSON(char * input_str, size_t input_str_len)
 ```
 
 ---
@@ -208,7 +172,7 @@ JSON * StringToJSON(char *)
 ### JSONFromFile
 
 ```cpp
-JSON * JSONFromFile(char *)
+JSON * JSONFromFile(char * file_name)
 ```
 
 ---
@@ -216,15 +180,7 @@ JSON * JSONFromFile(char *)
 ### JSONToString
 
 ```cpp
-char * JSONToString(JSON *)
-```
-
----
-
-### TestJSON
-
-```cpp
-void TestJSON()
+char * JSONToString(JSON * json)
 ```
 
 ---
@@ -232,15 +188,15 @@ void TestJSON()
 ### JSONLexerInit
 
 ```cpp
-JSONLexer * JSONLexerInit(char *)
+JSONLexer * JSONLexerInit(FILE * file_ptr)
 ```
 
 ---
 
-### FreeJSONLexer
+### JSONLexerFree
 
 ```cpp
-void FreeJSONLexer(JSONLexer *)
+void JSONLexerFree(JSONLexer *)
 ```
 
 ---
@@ -253,18 +209,18 @@ JSONToken * JSONLex(JSONLexer *)
 
 ---
 
-### PrintJSONToken
+### JSONTokenPrint
 
 ```cpp
-void PrintJSONToken(JSONToken *, bool)
+void JSONTokenPrint(JSONToken *, bool)
 ```
 
 ---
 
-### FreeJSONToken
+### JSONTokenFree
 
 ```cpp
-void FreeJSONToken(JSONToken *)
+void JSONTokenFree(JSONToken *)
 ```
 
 ---
@@ -277,18 +233,10 @@ bool IsJSONTokenValueType(JSONToken *, bool)
 
 ---
 
-### JSONLexerDebugTest
+### JSONTokenInit
 
 ```cpp
-void JSONLexerDebugTest(char *, bool)
-```
-
----
-
-### NewJSONToken
-
-```cpp
-JSONToken * NewJSONToken(enum JSONTokenType, u_int32_t, u_int32_t, u_int32_t, char *)
+JSONToken * JSONTokenInit(enum JSONTokenType, u_int32_t, u_int32_t, u_int32_t, char *)
 ```
 
 ---
@@ -296,7 +244,7 @@ JSONToken * NewJSONToken(enum JSONTokenType, u_int32_t, u_int32_t, u_int32_t, ch
 ### JSONParserInit
 
 ```cpp
-JSONParser * JSONParserInit(JSONLexer *)
+JSONParser * JSONParserInit(FILE * file_ptr)
 ```
 
 ---
@@ -309,10 +257,10 @@ void PrintJSONParserError(JSONParser *)
 
 ---
 
-### FreeJSONParser
+### JSONParserFree
 
 ```cpp
-void FreeJSONParser(JSONParser *)
+void JSONParserFree(JSONParser *)
 ```
 
 ---
@@ -325,48 +273,10 @@ void PrintJSONParserErrorLine(JSONParser *)
 
 ---
 
-### FreeJSONValue
+### JSONParse
 
 ```cpp
-void FreeJSONValue(JSONValue *, bool)
-```
-
----
-
-### ParseJSON
-
-```cpp
-JSON * ParseJSON(JSONParser *)
-```
-
-## Variables
-
----
-
-### ItemValueJSONValueOperations
-
-```cpp
-ItemValueOperations ItemValueJSONValueOperations
-```
-
-## JSON
-
-```cpp
-struct JSON
-```
-
-### Public Attributes
-
-| Return   | Name            | Description |
-| -------- | --------------- | ----------- |
-| `Item *` | [`root`](#root) |             |
-
----
-
-#### root
-
-```cpp
-Item * root
+JSON * JSONParse(JSONParser *)
 ```
 
 ## JSONLexer
@@ -377,29 +287,56 @@ struct JSONLexer
 
 ### Public Attributes
 
-| Return      | Name                              | Description |
-| ----------- | --------------------------------- | ----------- |
-| `char *`    | [`input`](#input)                 |             |
-| `u_int32_t` | [`input_len`](#input_len)         |             |
-| `char`      | [`current_char`](#current_char)   |             |
-| `u_int32_t` | [`position`](#position)           |             |
-| `u_int32_t` | [`read_position`](#read_position) |             |
-| `u_int32_t` | [`line`](#line)                   |             |
+| Return                | Name                                  | Description |
+| --------------------- | ------------------------------------- | ----------- |
+| `FILE *`              | [`file_ptr`](#file_ptr)               |             |
+| `char`                | [`buffer`](#buffer)                   |             |
+| `size_t`              | [`cursor`](#cursor)                   |             |
+| `size_t`              | [`bytes_in_buffer`](#bytes_in_buffer) |             |
+| `u_int32_t`           | [`line`](#line)                       |             |
+| `char`                | [`current_char`](#current_char)       |             |
+| `bool`                | [`eof_reached`](#eof_reached)         |             |
+| `Stack *`             | [`obj_list_stack`](#obj_list_stack)   |             |
+| `enum JSONLexerState` | [`state`](#state)                     |             |
 
 ---
 
-#### input
+#### file_ptr
 
 ```cpp
-char * input
+FILE * file_ptr
 ```
 
 ---
 
-#### input_len
+#### buffer
 
 ```cpp
-u_int32_t input_len
+char buffer[BUFFER_SIZE]
+```
+
+---
+
+#### cursor
+
+```cpp
+size_t cursor
+```
+
+---
+
+#### bytes_in_buffer
+
+```cpp
+size_t bytes_in_buffer
+```
+
+---
+
+#### line
+
+```cpp
+u_int32_t line
 ```
 
 ---
@@ -412,26 +349,26 @@ char current_char
 
 ---
 
-#### position
+#### eof_reached
 
 ```cpp
-u_int32_t position
+bool eof_reached
 ```
 
 ---
 
-#### read_position
+#### obj_list_stack
 
 ```cpp
-u_int32_t read_position
+Stack * obj_list_stack
 ```
 
 ---
 
-#### line
+#### state
 
 ```cpp
-u_int32_t line
+enum JSONLexerState state
 ```
 
 ## JSONToken
@@ -488,102 +425,6 @@ u_int32_t line
 
 ```cpp
 char * literal
-```
-
-## JSONValue
-
-```cpp
-struct JSONValue
-```
-
-### Public Attributes
-
-| Return                                                               | Name                                                                                                     | Description |
-| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ----------- |
-| enum [`JSONValueType`](#jsonvaluetype)                               | [`value_type`](#value_type)                                                                              |             |
-| `union JSONValue::@372020044153077151131055174206216317330213243071` | [`@101112273240373251367232114052174162075306057323`](#101112273240373251367232114052174162075306057323) |             |
-
----
-
-#### value_type
-
-```cpp
-enum JSONValueType value_type
-```
-
-Type: enum [`JSONValueType`](#jsonvaluetype)
-
----
-
-#### @101112273240373251367232114052174162075306057323
-
-```cpp
-union JSONValue::@372020044153077151131055174206216317330213243071 @101112273240373251367232114052174162075306057323
-```
-
-## [union].**unnamed0**
-
-```cpp
-union [union].__unnamed0__
-```
-
-### Public Attributes
-
-| Return      | Name                        | Description |
-| ----------- | --------------------------- | ----------- |
-| `List *`    | [`list`](#list)             |             |
-| `HashMap *` | [`obj`](#obj)               |             |
-| `int64_t *` | [`num_int`](#num_int)       |             |
-| `double *`  | [`num_double`](#num_double) |             |
-| `char *`    | [`str`](#str)               |             |
-| `bool *`    | [`boolean`](#boolean)       |             |
-
----
-
-#### list
-
-```cpp
-List * list
-```
-
----
-
-#### obj
-
-```cpp
-HashMap * obj
-```
-
----
-
-#### num_int
-
-```cpp
-int64_t * num_int
-```
-
----
-
-#### num_double
-
-```cpp
-double * num_double
-```
-
----
-
-#### str
-
-```cpp
-char * str
-```
-
----
-
-#### boolean
-
-```cpp
-bool * boolean
 ```
 
 ## JSONParser
@@ -667,69 +508,4 @@ int64_t list_nested
 
 ```cpp
 int64_t obj_nested
-```
-
-## [union].**unnamed0**
-
-```cpp
-union [union].__unnamed0__
-```
-
-### Public Attributes
-
-| Return      | Name                        | Description |
-| ----------- | --------------------------- | ----------- |
-| `List *`    | [`list`](#list)             |             |
-| `HashMap *` | [`obj`](#obj)               |             |
-| `int64_t *` | [`num_int`](#num_int)       |             |
-| `double *`  | [`num_double`](#num_double) |             |
-| `char *`    | [`str`](#str)               |             |
-| `bool *`    | [`boolean`](#boolean)       |             |
-
----
-
-#### list
-
-```cpp
-List * list
-```
-
----
-
-#### obj
-
-```cpp
-HashMap * obj
-```
-
----
-
-#### num_int
-
-```cpp
-int64_t * num_int
-```
-
----
-
-#### num_double
-
-```cpp
-double * num_double
-```
-
----
-
-#### str
-
-```cpp
-char * str
-```
-
----
-
-#### boolean
-
-```cpp
-bool * boolean
 ```

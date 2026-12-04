@@ -1,3 +1,4 @@
+#include <assert.h>
 #include <ctype.h>
 #include <errno.h>
 #include <stdbool.h>
@@ -6,42 +7,95 @@
 #include <string.h>
 
 #include "./json.h"
+#include <standardloop/collections.h>
+#include <standardloop/dynstring.h>
+#include <standardloop/util.h>
+#include <sys/_types/_u_int64_t.h>
 
 static void advanceChar(JSONLexer *);
-static void backtrackChar(JSONLexer *);
 static void skipWhitespace(JSONLexer *);
-static char *makeStringLiteral(JSONLexer *);
-static char *makeNumberLiteral(JSONLexer *);
-static char *makeNULLLiteral(JSONLexer *);
-static char *makeBoolLiteral(JSONLexer *);
 
-static bool isDigitOrMinusSign(char);
+// static char *makeStringLiteral(JSONLexer *);
+// static char *makeNumberLiteral(JSONLexer *);
+// static char *makeNULLLiteral(JSONLexer *);
+// static char *makeBoolLiteral(JSONLexer *);
+//
+// static bool isDigitOrMinusSign(char);
 
-static void copyString(char *, char *, size_t, size_t);
+void reload(JSONLexer *lexer);
+char peek(JSONLexer *lexer, size_t offset);
 
-static void copyString(char *src, char *des, size_t len, size_t src_offset)
+char peek(JSONLexer *lexer, size_t offset)
 {
-    if (src == NULL || des == NULL || len <= 0)
+    size_t target_pos = lexer->cursor + offset;
+
+    // If target position extends past loaded bytes, attempt to top-off the
+    // buffer
+    while (target_pos >= lexer->bytes_in_buffer && !lexer->eof_reached)
     {
-        errno = EINVAL;
-        return;
+        size_t space_left = BUFFER_SIZE - lexer->bytes_in_buffer;
+
+        // Cannot fit more lookahead in the buffer window
+        if (space_left == 0)
+        {
+            break;
+        }
+        // Read into the unused trailing space of the buffer
+        size_t read_bytes = fread(lexer->buffer + lexer->bytes_in_buffer, 1,
+                                  space_left, lexer->file_ptr);
+
+        lexer->bytes_in_buffer += read_bytes;
+
+        if (read_bytes == 0)
+        {
+            lexer->eof_reached = true;
+        }
+    }
+    // Return character if target is within loaded bounds, else EOF
+    if (target_pos < lexer->bytes_in_buffer)
+    {
+        return lexer->buffer[target_pos];
     }
 
-    char *src_it = src + src_offset;
-    size_t size = 0;
-    while (size < len)
+    return NULL_CHAR;
+}
+
+void reload(JSONLexer *lexer)
+{
+    if (lexer->cursor >= CHUNK_SIZE)
     {
-        *des = *src_it;
-        des++;
-        src_it++;
-        size++;
+        // printf("reloading!");
+        size_t shift = CHUNK_SIZE;
+        size_t keep = (lexer->bytes_in_buffer > shift)
+                          ? (lexer->bytes_in_buffer - shift)
+                          : 0;
+
+        if (keep > 0)
+        {
+            memmove(lexer->buffer, lexer->buffer + shift, keep);
+        }
+
+        lexer->cursor -= shift;
+        lexer->bytes_in_buffer = keep;
+
+        if (!lexer->eof_reached)
+        {
+            size_t read_bytes = fread(lexer->buffer + lexer->bytes_in_buffer, 1,
+                                      CHUNK_SIZE, lexer->file_ptr);
+            lexer->bytes_in_buffer += read_bytes;
+            if (read_bytes < CHUNK_SIZE)
+            {
+                lexer->eof_reached = true;
+            }
+        }
     }
 }
 
 extern bool IsJSONTokenValueType(JSONToken *token, bool check_starters)
 {
     if (token->type == JSONTokenString || token->type == JSONTokenNumber ||
-        token->type == JSONTokenBool || token->type == JSONTokenNULL)
+        token->type == JSONTokenBoolTrue || token->type == JSONTokenBoolFalse ||
+        token->type == JSONTokenNULL)
     {
         return true;
     }
@@ -54,45 +108,47 @@ extern bool IsJSONTokenValueType(JSONToken *token, bool check_starters)
     return false;
 }
 
-extern JSONLexer *JSONLexerInit(char *input)
+extern JSONLexer *JSONLexerInit(FILE *file_ptr)
 {
+    assert(file_ptr != NULL);
     JSONLexer *lexer = malloc(sizeof(JSONLexer));
-    if (lexer == NULL)
+    lexer->file_ptr = file_ptr;
+    lexer->cursor = 0;
+    lexer->bytes_in_buffer = 0;
+    lexer->eof_reached = false;
+    lexer->state = JSONLexerStateStartStream;
+    // quoted_scalar
+
+    // Read initial 4096 bytes into Left Half
+    size_t read_bytes = fread(lexer->buffer, 1, CHUNK_SIZE, lexer->file_ptr);
+    lexer->bytes_in_buffer = read_bytes;
+    if (read_bytes < CHUNK_SIZE)
     {
-        errno = ENOMEM;
-        return NULL;
+        lexer->eof_reached = true;
     }
-    lexer->input = input;
-    lexer->input_len = strlen(input);
-    lexer->current_char = NULL_CHAR;
-    lexer->position = -2;
-    lexer->read_position = -1;
-    lexer->line = 1;
 
-    advanceChar(lexer);
-
+    // Assign first character directly
+    if (lexer->bytes_in_buffer > 0)
+    {
+        lexer->current_char = lexer->buffer[0];
+    }
+    else
+    {
+        lexer->current_char = NULL_CHAR;
+    }
+    lexer->obj_list_stack = StackInitDefault();
+    // StackPrint(lexer->flow_stack);
     return lexer;
 }
 
 static void advanceChar(JSONLexer *lexer)
 {
-    if (lexer->read_position >= lexer->input_len)
+    if (lexer->current_char != NULL_CHAR)
     {
-        lexer->current_char = NULL_CHAR;
+        lexer->cursor++;
+        reload(lexer);
+        lexer->current_char = peek(lexer, 0);
     }
-    else
-    {
-        lexer->current_char = lexer->input[lexer->read_position];
-    }
-    lexer->position = lexer->read_position;
-    lexer->read_position++;
-}
-
-static void backtrackChar(JSONLexer *lexer)
-{
-    lexer->position -= 2;
-    lexer->read_position--;
-    lexer->current_char = lexer->input[lexer->read_position];
 }
 
 static void skipWhitespace(JSONLexer *lexer)
@@ -110,8 +166,9 @@ static void skipWhitespace(JSONLexer *lexer)
     }
 }
 
-extern JSONToken *NewJSONToken(enum JSONTokenType type, u_int32_t start,
-                               u_int32_t end, u_int32_t line_num, char *literal)
+extern JSONToken *JSONTokenInit(enum JSONTokenType type, u_int32_t start,
+                                u_int32_t end, u_int32_t line_num,
+                                char *literal)
 {
     JSONToken *token = malloc(sizeof(JSONToken));
     if (token == NULL)
@@ -127,7 +184,7 @@ extern JSONToken *NewJSONToken(enum JSONTokenType type, u_int32_t start,
     return token;
 }
 
-static bool isDigitOrMinusSign(char test)
+[[maybe_unused]] static bool isDigitOrMinusSign(char test)
 {
     if (isdigit(test) || test == DASH_MINUS_CHAR)
     {
@@ -136,210 +193,83 @@ static bool isDigitOrMinusSign(char test)
     return false;
 }
 
-extern JSONToken *JSONLex(JSONLexer *lexer)
+static JSONToken *handleJSONLexerStateStartStream(JSONLexer *lexer)
 {
-    JSONToken *token = NULL;
+    assert(lexer->state == JSONLexerStateStartStream);
+
+    lexer->state = JSONLexerStateNormal;
+    return JSONTokenInit(JSONTokenStartStream, 0, 0, lexer->line, NULL);
+}
+
+static JSONToken *handleJSONLexerStateFoundEOF(JSONLexer *lexer)
+{
+    assert(lexer->state == JSONLexerStateFoundEOF);
+
+    return JSONTokenInit(JSONTokenEndStream, 0, 0, lexer->line, NULL);
+}
+
+static void pushObjListToStack(Stack *s, char c)
+{
+    char *flow_entry_char = malloc(sizeof(char));
+    *flow_entry_char = c;
+    Item *flow_entry = ItemInit(flow_entry_char, &SL_COLLECTIONS_TYPE_STRING,
+                                &ItemValueStringOperations);
+    StackPush(s, flow_entry);
+}
+
+static char *eatStringLiteral(JSONLexer *lexer)
+{
+    assert(lexer != NULL);
+
+    DynString *str = DynStringDefaultInit();
+
+    assert(lexer->current_char == DOUBLE_QUOTES_CHAR);
     advanceChar(lexer);
-    skipWhitespace(lexer);
-
-    u_int32_t curr_pos = lexer->position;
-    if (lexer->current_char == NULL_CHAR)
-    {
-        token = NewJSONToken(JSONTokenEOF, curr_pos, lexer->position + 1,
-                             lexer->line, NULL_CHAR_STRING);
-    }
-    else if (lexer->current_char == CURLY_OPEN_CHAR)
-    {
-        token =
-            NewJSONToken(JSONTokenOpenCurlyBrace, curr_pos, lexer->position + 1,
-                         lexer->line, JSON_TOKEN_OPEN_CURLY_BRACE_STRING);
-    }
-    else if (lexer->current_char == CURLY_CLOSE_CHAR)
-    {
-        token = NewJSONToken(JSONTokenCloseCurlyBrace, curr_pos,
-                             lexer->position + 1, lexer->line,
-                             JSON_TOKEN_CLOSE_CURLY_BRACE_STRING);
-    }
-    else if (lexer->current_char == BRACKET_OPEN_CHAR)
-    {
-        token =
-            NewJSONToken(JSONTokenOpenBracket, curr_pos, lexer->position + 1,
-                         lexer->line, JSON_TOKEN_OPEN_BRACKET_STRING);
-    }
-    else if (lexer->current_char == BRACKET_CLOSE_CHAR)
-    {
-        token =
-            NewJSONToken(JSONTokenCloseBracket, curr_pos, lexer->position + 1,
-                         lexer->line, JSON_TOKEN_CLOSE_BRACKET_STRING);
-    }
-    else if (lexer->current_char == COMMA_CHAR)
-    {
-        token = NewJSONToken(JSONTokenComma, curr_pos, lexer->position + 1,
-                             lexer->line, JSON_TOKEN_COMMA_STRING);
-    }
-    else if (lexer->current_char == COLON_CHAR)
-    {
-        token = NewJSONToken(JSONTokenColon, curr_pos, lexer->position + 1,
-                             lexer->line, JSON_TOKEN_COLON_STRING);
-    }
-    else if (lexer->current_char == DOUBLE_QUOTES_CHAR)
-    {
-        char *string_literal = makeStringLiteral(lexer);
-        if (string_literal == NULL)
-        {
-            token = NewJSONToken(JSONTokenIllegal, curr_pos,
-                                 lexer->position + 1, lexer->line, NULL);
-        }
-        else
-        {
-            token = NewJSONToken(JSONTokenString, curr_pos, lexer->position + 1,
-                                 lexer->line, string_literal);
-        }
-    }
-    else if (isDigitOrMinusSign(lexer->current_char))
-    {
-        char *number_literal = makeNumberLiteral(lexer);
-        if (number_literal == NULL)
-        {
-            token = NewJSONToken(JSONTokenIllegal, curr_pos,
-                                 lexer->position + 1, lexer->line, NULL);
-        }
-        else
-        {
-            token = NewJSONToken(JSONTokenNumber, curr_pos, lexer->position + 1,
-                                 lexer->line, number_literal);
-            backtrackChar(lexer);
-        }
-    }
-    else if (lexer->current_char == 't' || lexer->current_char == 'f')
-    {
-        char *bool_literal = makeBoolLiteral(lexer);
-        if (bool_literal == NULL)
-        {
-            token = NewJSONToken(JSONTokenIllegal, curr_pos,
-                                 lexer->position + 1, lexer->line, NULL);
-        }
-        else
-        {
-            token = NewJSONToken(JSONTokenBool, curr_pos, lexer->position + 1,
-                                 lexer->line, bool_literal);
-        }
-    }
-    else if (lexer->current_char == 'n')
-    {
-        char *null_literal = makeNULLLiteral(lexer);
-        if (null_literal == NULL)
-        {
-            token = NewJSONToken(JSONTokenIllegal, curr_pos,
-                                 lexer->position + 1, lexer->line, NULL);
-        }
-        else
-        {
-            token = NewJSONToken(JSONTokenNULL, curr_pos, lexer->position + 1,
-                                 lexer->line, null_literal);
-        }
-    }
-    else
-    {
-        token = NewJSONToken(JSONTokenIllegal, curr_pos, lexer->position + 1,
-                             lexer->line, NULL);
-    }
-
-    return token;
-}
-
-static char *makeBoolLiteral(JSONLexer *lexer)
-{
-    char first_char = lexer->current_char;
-    u_int32_t start_position = lexer->position;
-    if (first_char != 't' && first_char != 'f')
-    {
-        return NULL;
-    }
-
+    size_t chars_found = 0;
     while (ALWAYS)
     {
-        // true and false both end with e :)
-        if (lexer->current_char == NULL_CHAR || lexer->current_char == 'e')
+        if (lexer->current_char == NULL_CHAR)
         {
             break;
         }
-        advanceChar(lexer);
-    }
-    u_int32_t bool_literal_size = (lexer->position - start_position) + 1;
-    if (lexer->current_char == 'e')
-    {
-        bool_literal_size++;
-    }
-    char *bool_literal = malloc(sizeof(char) * bool_literal_size);
-    if (bool_literal == NULL)
-    {
-        return NULL;
-    }
-    copyString(lexer->input, bool_literal, bool_literal_size, start_position);
-    bool_literal[bool_literal_size - 1] = NULL_CHAR;
-
-    if (strcmp(bool_literal, JSON_BOOL_TRUE) != 0 &&
-        strcmp(bool_literal, JSON_BOOL_FALSE) != 0)
-    {
-        free(bool_literal);
-        return NULL;
-    }
-    return bool_literal;
-}
-
-static char *makeNULLLiteral(JSONLexer *lexer)
-{
-    if (lexer == NULL)
-    {
-        errno = EINVAL;
-        return NULL;
-    }
-    u_int32_t start_position = lexer->position;
-    u_int8_t l_count = 0;
-    while (ALWAYS)
-    {
-        if (lexer->current_char == 'l')
+        else if (lexer->current_char == '\\')
         {
-            l_count++;
+            advanceChar(lexer);
         }
-        if (lexer->current_char == NULL_CHAR || l_count >= 2)
+        else if (lexer->current_char == DOUBLE_QUOTES_CHAR)
         {
+            advanceChar(lexer);
             break;
         }
+
+        DynStringAddCharAt(str, chars_found, lexer->current_char);
+        chars_found++;
         advanceChar(lexer);
     }
-    u_int32_t null_literal_size = (lexer->position - start_position) + 1;
-    if (lexer->current_char == 'l')
-    {
-        null_literal_size++;
-    }
-    char *null_literal = malloc(sizeof(char) * null_literal_size);
-    if (null_literal == NULL)
-    {
-        return NULL;
-    }
-    copyString(lexer->input, null_literal, null_literal_size, start_position);
-    null_literal[null_literal_size - 1] = NULL_CHAR;
 
-    if (strcmp(null_literal, JSON_NULL) != 0)
-    {
-        free(null_literal);
-        return NULL;
-    }
-    return null_literal;
+    DynStringTrimEnd(str);
+    char *ret_val = str->value;
+    free(str); // only free the pointer to the DynString, not the
+               // DynString->value
+    return ret_val;
 }
 
-static char *makeNumberLiteral(JSONLexer *lexer)
+static char *eatNumberLiteral(JSONLexer *lexer)
 {
-    u_int32_t start_position = lexer->position;
+    assert(lexer != NULL);
+
     u_int8_t minus_count = 0;
+    DynString *str = DynStringDefaultInit();
+    u_int64_t chars_found = 0;
     if (lexer->current_char == DASH_MINUS_CHAR)
     {
-        advanceChar(lexer);
+        DynStringAddCharAt(str, chars_found, lexer->current_char);
+        chars_found++;
         minus_count++;
+        advanceChar(lexer);
         if (!isdigit(lexer->current_char))
         {
+            DynStringFree(str);
             return NULL;
         }
     }
@@ -347,7 +277,7 @@ static char *makeNumberLiteral(JSONLexer *lexer)
     u_int8_t decimal_count = 0;
     u_int8_t science_count = 0;
     u_int8_t plus_count = 0;
-    bool error = false;
+
     while (ALWAYS)
     {
         if (lexer->current_char == DOT_CHAR)
@@ -355,12 +285,8 @@ static char *makeNumberLiteral(JSONLexer *lexer)
             decimal_count++;
             if (decimal_count > 1 || (decimal_count == 1 && science_count >= 1))
             {
-                error = true;
-            }
-            advanceChar(lexer);
-            if (!isdigit(lexer->current_char))
-            {
-                error = true;
+                DynStringFree(str);
+                return NULL;
             }
         }
         else if (lexer->current_char == 'e' || lexer->current_char == 'E')
@@ -368,13 +294,8 @@ static char *makeNumberLiteral(JSONLexer *lexer)
             science_count++;
             if (science_count > 1)
             {
-                error = true;
-            }
-            advanceChar(lexer);
-            if (!isDigitOrMinusSign(lexer->current_char) &&
-                lexer->current_char != PLUS_CHAR)
-            {
-                error = true;
+                DynStringFree(str);
+                return NULL;
             }
         }
         else if (lexer->current_char == DASH_MINUS_CHAR)
@@ -382,12 +303,8 @@ static char *makeNumberLiteral(JSONLexer *lexer)
             minus_count++;
             if (minus_count > 2)
             {
-                error = true;
-            }
-            advanceChar(lexer);
-            if (!isdigit(lexer->current_char))
-            {
-                error = true;
+                DynStringFree(str);
+                return NULL;
             }
         }
         else if (lexer->current_char == PLUS_CHAR)
@@ -395,12 +312,8 @@ static char *makeNumberLiteral(JSONLexer *lexer)
             plus_count++;
             if (plus_count > 1)
             {
-                error = true;
-            }
-            advanceChar(lexer);
-            if (!isdigit(lexer->current_char))
-            {
-                error = true;
+                DynStringFree(str);
+                return NULL;
             }
         }
         else if (lexer->current_char == NULL_CHAR ||
@@ -408,117 +321,224 @@ static char *makeNumberLiteral(JSONLexer *lexer)
         {
             break;
         }
+        DynStringAddCharAt(str, chars_found, lexer->current_char);
+        chars_found++;
         advanceChar(lexer);
     }
-    if (error)
-    {
-        // printf("number literal error");
-        return NULL;
-    }
 
-    u_int32_t number_literal_size = (lexer->position - start_position) + 1;
-    char *number_literal = malloc(sizeof(char) * number_literal_size);
-    if (number_literal == NULL)
-    {
-        return NULL;
-    }
-    copyString(lexer->input, number_literal, number_literal_size,
-               start_position);
-    number_literal[number_literal_size - 1] = NULL_CHAR;
-    // printf("number_literal: %s\n", number_literal);
-    return number_literal;
+    DynStringTrimEnd(str); // don't think we need this
+    char *ret_val = str->value;
+    free(str); // only free the pointer to the DynString, not the
+               // DynString->value
+    return ret_val;
 }
 
-static char *makeStringLiteral(JSONLexer *lexer)
+static bool isNULLLiteral(JSONLexer *lexer)
 {
-    u_int32_t start_position = lexer->position + 1; // move pass quotes
-    char prev_char = lexer->current_char;
-    advanceChar(lexer);
-    bool is_error = false;
-    while (ALWAYS)
+    return (lexer->current_char == 'n' && peek(lexer, 0) == 'n' &&
+            peek(lexer, 1) == 'u' && peek(lexer, 2) == 'l' &&
+            peek(lexer, 3) == 'l');
+}
+
+static bool isBoolTrueLiteral(JSONLexer *lexer)
+{
+    return (lexer->current_char == 't' && peek(lexer, 0) == 't' &&
+            peek(lexer, 1) == 'r' && peek(lexer, 2) == 'u' &&
+            peek(lexer, 3) == 'e');
+}
+
+static bool isBoolFalseLiteral(JSONLexer *lexer)
+{
+    return (lexer->current_char == 'f' && peek(lexer, 0) == 'f' &&
+            peek(lexer, 1) == 'a' && peek(lexer, 2) == 'l' &&
+            peek(lexer, 3) == 's' && peek(lexer, 4) == 'e');
+}
+
+static JSONToken *handleJSONLexerStateNormal(JSONLexer *lexer)
+{
+    assert(lexer->state == JSONLexerStateNormal);
+    u_int32_t curr_pos = lexer->cursor;
+    if (lexer->current_char == NULL_CHAR)
     {
-        // printf("%c\n", lexer->current_char);
-        if (lexer->current_char == BACKSLASH_CHAR)
+        lexer->state = JSONLexerStateFoundEOF;
+        return handleJSONLexerStateFoundEOF(lexer);
+    }
+    else if (lexer->current_char == CURLY_OPEN_CHAR)
+    {
+        pushObjListToStack(lexer->obj_list_stack, CURLY_OPEN_CHAR);
+        advanceChar(lexer);
+        return JSONTokenInit(JSONTokenOpenCurlyBrace, curr_pos,
+                             lexer->cursor + 1, lexer->line,
+                             JSON_TOKEN_OPEN_CURLY_BRACE_STRING);
+    }
+    else if (lexer->current_char == CURLY_CLOSE_CHAR)
+    {
+        if (StackSize(lexer->obj_list_stack) == 0)
         {
-            prev_char = lexer->current_char;
             advanceChar(lexer);
-            if (lexer->current_char == DOUBLE_QUOTES_CHAR)
+            return JSONTokenInit(JSONTokenIllegal, curr_pos, lexer->cursor + 1,
+                                 lexer->line, NULL);
+        }
+        else
+        {
+            if (*(char *)StackPeek(lexer->obj_list_stack)->value !=
+                CURLY_OPEN_CHAR)
             {
-                continue;
-            }
-            else if (lexer->current_char == 'n')
-            {
-                continue;
-            }
-            else if (lexer->current_char == BACKSLASH_CHAR)
-            {
-                continue;
-            }
-            else if (lexer->current_char == FORWARDLASH_CHAR)
-            {
-                continue;
-            }
-            else if (lexer->current_char == 'f')
-            {
-                continue;
-            }
-            else if (lexer->current_char == 'r')
-            {
-                continue;
-            }
-            else if (lexer->current_char == 't')
-            {
-                continue;
-            }
-            else if (lexer->current_char == 'u')
-            {
-                prev_char = lexer->current_char;
                 advanceChar(lexer);
-                for (u_int8_t i = 0; i < 4; i++)
-                {
-                    if (!isxdigit(lexer->current_char))
-                    {
-                        is_error = true;
-                    }
-                    prev_char = lexer->current_char;
-                    advanceChar(lexer);
-                }
+                return JSONTokenInit(JSONTokenIllegal, curr_pos,
+                                     lexer->cursor + 1, lexer->line, NULL);
             }
             else
             {
-                is_error = true;
+                ItemFree(StackPop(lexer->obj_list_stack));
             }
         }
-        if ((lexer->current_char == DOUBLE_QUOTES_CHAR &&
-             prev_char != BACKSLASH_CHAR) ||
-            lexer->current_char == NULL_CHAR)
-        {
-            break;
-        }
-        prev_char = lexer->current_char;
         advanceChar(lexer);
+        return JSONTokenInit(JSONTokenCloseCurlyBrace, curr_pos,
+                             lexer->cursor + 1, lexer->line,
+                             JSON_TOKEN_CLOSE_CURLY_BRACE_STRING);
+    }
+    else if (lexer->current_char == BRACKET_OPEN_CHAR)
+    {
+        pushObjListToStack(lexer->obj_list_stack, BRACKET_OPEN_CHAR);
+        advanceChar(lexer);
+        return JSONTokenInit(JSONTokenOpenBracket, curr_pos, lexer->cursor + 1,
+                             lexer->line, JSON_TOKEN_OPEN_BRACKET_STRING);
+    }
+    else if (lexer->current_char == BRACKET_CLOSE_CHAR)
+    {
+        if (StackSize(lexer->obj_list_stack) == 0)
+        {
+            advanceChar(lexer);
+            return JSONTokenInit(JSONTokenIllegal, curr_pos, lexer->cursor + 1,
+                                 lexer->line, NULL);
+        }
+        else
+        {
+            if (*(char *)StackPeek(lexer->obj_list_stack)->value !=
+                BRACKET_OPEN_CHAR)
+            {
+                advanceChar(lexer);
+                return JSONTokenInit(JSONTokenIllegal, curr_pos,
+                                     lexer->cursor + 1, lexer->line, NULL);
+            }
+            else
+            {
+                // Log(ERROR, "%d", StackSize(lexer->flow_stack));
+                ItemFree(StackPop(lexer->obj_list_stack));
+                // Log(ERROR, "%d", StackSize(lexer->flow_stack));
+            }
+        }
+        advanceChar(lexer);
+        return JSONTokenInit(JSONTokenCloseBracket, curr_pos, lexer->cursor + 1,
+                             lexer->line, JSON_TOKEN_CLOSE_BRACKET_STRING);
+    }
+    else if (lexer->current_char == COMMA_CHAR)
+    {
+        advanceChar(lexer);
+        return JSONTokenInit(JSONTokenComma, curr_pos, lexer->cursor + 1,
+                             lexer->line, JSON_TOKEN_COMMA_STRING);
+    }
+    else if (lexer->current_char == COLON_CHAR)
+    {
+        advanceChar(lexer);
+        return JSONTokenInit(JSONTokenColon, curr_pos, lexer->cursor + 1,
+                             lexer->line, JSON_TOKEN_COLON_STRING);
+    }
+    else if (lexer->current_char == DOUBLE_QUOTES_CHAR)
+    {
+        char *string_literal = eatStringLiteral(lexer);
+        if (string_literal == NULL)
+        {
+            return JSONTokenInit(JSONTokenIllegal, curr_pos, lexer->cursor + 1,
+                                 lexer->line, NULL);
+        }
+        else
+        {
+            return JSONTokenInit(JSONTokenString, curr_pos, lexer->cursor + 1,
+                                 lexer->line, string_literal);
+        }
+    }
+    else if (isNULLLiteral(lexer))
+    {
+        assert(lexer->current_char == 'n');
+        advanceChar(lexer); // u
+        advanceChar(lexer); // l
+        advanceChar(lexer); // l
+        advanceChar(lexer); // move past
+        return JSONTokenInit(JSONTokenNULL, curr_pos, lexer->cursor + 1,
+                             lexer->line, NULL);
+    }
+    else if (isBoolTrueLiteral(lexer))
+    {
+        assert(lexer->current_char == 't');
+        advanceChar(lexer); // r
+        advanceChar(lexer); // u
+        advanceChar(lexer); // e
+        advanceChar(lexer); // move past
+        return JSONTokenInit(JSONTokenBoolTrue, curr_pos, lexer->cursor + 1,
+                             lexer->line, NULL);
+    }
+    else if (isBoolFalseLiteral(lexer))
+    {
+        assert(lexer->current_char == 'f');
+        advanceChar(lexer); // a
+        advanceChar(lexer); // l
+        advanceChar(lexer); // s
+        advanceChar(lexer); // e
+        advanceChar(lexer); // move past
+        return JSONTokenInit(JSONTokenBoolFalse, curr_pos, lexer->cursor + 1,
+                             lexer->line, NULL);
+    }
+    else if (isDigitOrMinusSign(lexer->current_char))
+    {
+        char *number_literal = eatNumberLiteral(lexer);
+        if (number_literal == NULL)
+        {
+            return JSONTokenInit(JSONTokenIllegal, curr_pos, lexer->cursor + 1,
+                                 lexer->line, NULL);
+        }
+        else
+        {
+            return JSONTokenInit(JSONTokenNumber, curr_pos, lexer->cursor + 1,
+                                 lexer->line, number_literal);
+        }
     }
 
-    if (is_error)
-    {
-        return NULL;
-    }
-
-    u_int32_t string_literal_size = (lexer->position - start_position) + 1;
-    char *string_literal = malloc(sizeof(char) * string_literal_size);
-    if (string_literal == NULL)
-    {
-        return NULL;
-    }
-    copyString(lexer->input, string_literal, string_literal_size,
-               start_position);
-    string_literal[string_literal_size - 1] = NULL_CHAR;
-    // printf("[JOSH]: %s\n", string_literal);
-    // printf("[JOSH]: %d\n", (int)strlen(string_literal));
-    return string_literal;
+    advanceChar(lexer);
+    return JSONTokenInit(JSONTokenIllegal, curr_pos, lexer->cursor + 1,
+                         lexer->line, NULL);
 }
 
-extern void PrintJSONToken(JSONToken *token, bool print_literal)
+extern JSONToken *JSONLex(JSONLexer *lexer)
+{
+    skipWhitespace(lexer);
+    if (lexer->state == JSONLexerStateStartStream)
+    {
+        return handleJSONLexerStateStartStream(lexer);
+    }
+
+    if (lexer->current_char == NULL_CHAR)
+    {
+        // Log(DEBUG, "%d", __LINE__);
+        lexer->state = JSONLexerStateFoundEOF;
+        return handleJSONLexerStateFoundEOF(lexer);
+    }
+
+    if (lexer->state == JSONLexerStateNormal)
+    {
+        return handleJSONLexerStateNormal(lexer);
+    }
+
+    return NULL;
+}
+
+static bool doesTokenTypeHaveLiteral(enum JSONTokenType type)
+{
+    return type == JSONTokenString || type == JSONTokenNumber;
+}
+
+extern void JSONTokenPrint(JSONToken *token, bool print_literal)
 {
     if (token == NULL)
     {
@@ -528,8 +548,11 @@ extern void PrintJSONToken(JSONToken *token, bool print_literal)
     printf("Line: %u Place: %u - %u ", token->line, token->start, token->end);
     switch (token->type)
     {
-    case JSONTokenEOF:
-        printf("Kind: JSONTokenEOF");
+    case JSONTokenStartStream:
+        printf("Kind: JSONTokenStartStream");
+        break;
+    case JSONTokenEndStream:
+        printf("Kind: JSONTokenEndStream");
         break;
     case JSONTokenColon:
         printf("Kind: JSONTokenColon");
@@ -555,8 +578,11 @@ extern void PrintJSONToken(JSONToken *token, bool print_literal)
     case JSONTokenNumber:
         printf("Kind: JSONTokenNumber");
         break;
-    case JSONTokenBool:
-        printf("Kind: JSONTokenBool");
+    case JSONTokenBoolTrue:
+        printf("Kind: JSONTokenBoolTrue");
+        break;
+    case JSONTokenBoolFalse:
+        printf("Kind: JSONTokenBoolFalse");
         break;
     case JSONTokenNULL:
         printf("Kind: JSONTokenNULL");
@@ -566,16 +592,15 @@ extern void PrintJSONToken(JSONToken *token, bool print_literal)
         printf("Kind: JSONTokenIllegal");
         break;
     }
-    if (print_literal && token->type != JSONTokenIllegal &&
-        token->type != JSONTokenEOF)
+    if (print_literal && doesTokenTypeHaveLiteral(token->type))
     {
         if (token->type == JSONTokenString)
         {
-            printf("Literal: \"%s\"\n", token->literal);
+            printf(": \"%s\"\n", token->literal);
         }
         else
         {
-            printf("Literal: %s\n", token->literal);
+            printf(": %s\n", token->literal);
         }
     }
     else
@@ -584,7 +609,7 @@ extern void PrintJSONToken(JSONToken *token, bool print_literal)
     }
 }
 
-extern void FreeJSONToken(JSONToken *token)
+extern void JSONTokenFree(JSONToken *token)
 {
     if (token == NULL)
     {
@@ -592,54 +617,52 @@ extern void FreeJSONToken(JSONToken *token)
         return;
     }
 
-    // if (token->type == JSONTokenString || token->type == JSONTokenNumber ||
-    //     token->type == JSONTokenBool || token->type == JSONTokenNULL)
-    // {
-    //     if (token->literal != NULL)
-    //     {
-    //         free(token->literal);
-    //     }
-    // }
+    if (token->type == JSONTokenString || token->type == JSONTokenNumber)
+    {
+        if (token->literal != NULL)
+        {
+            free(token->literal);
+        }
+    }
     free(token);
 }
 
-extern void FreeJSONLexer(JSONLexer *lexer)
+extern void JSONLexerFree(JSONLexer *lexer)
 {
     if (lexer == NULL)
     {
         errno = EINVAL;
         return;
     }
+    if (lexer->obj_list_stack)
+    {
+        StackFree(lexer->obj_list_stack);
+    }
 
     free(lexer);
 }
 
-extern void JSONLexerDebugTest(char *input_str, bool exit_after)
+extern void JSONLexerDebugTest(FILE *file_ptr)
 {
-    JSONLexer *lexer = JSONLexerInit(input_str);
+    JSONLexer *lexer = JSONLexerInit(file_ptr);
 
     while (ALWAYS)
     {
         JSONToken *token = JSONLex(lexer);
-        PrintJSONToken(token, true);
-        if (token->type == JSONTokenEOF)
+        JSONTokenPrint(token, true);
+        if (token->type == JSONTokenEndStream)
         {
-            FreeJSONToken(token);
+            JSONTokenFree(token);
             break;
         }
         // else if (token->type == JSONTokenIllegal)
         // {
-        //     FreeJSONToken(token);
-        //     FreeJSONLexer(lexer);
+        //     JSONTokenFree(token);
+        //     JSONLexerFree(lexer);
         //     printf("JSON is invalid!\n");
         //     return NULL;
         // }
-
-        FreeJSONToken(token);
+        JSONTokenFree(token);
     }
-    FreeJSONLexer(lexer);
-    if (exit_after)
-    {
-        exit(1);
-    }
+    JSONLexerFree(lexer);
 }

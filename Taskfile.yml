@@ -19,7 +19,7 @@ vars:
     - parser.test.c
   DYLIB_NAME: libstandardloop-json.dylib
   DYLIB_HEADER: json.h
-  DYN_LIBS_USED: "-lstandardloop-util -lstandardloop-collections"
+  DYN_LIBS_USED: "-lstandardloop-util -lstandardloop-collections -lstandardloop-dynstring -lstandardloop-logger"
 
 tasks:
   default:
@@ -37,6 +37,8 @@ tasks:
     cmds:
       - task: c:dependencies:util
       - task: c:dependencies:collections
+      - task: c:dependencies:logger
+      - task: c:dependencies:dynstring
 
   test:
     deps:
@@ -91,9 +93,19 @@ tasks:
     desc: "Run macOS leaks on the test program."
     deps:
       - test:build
+    vars:
+      DYLIBS:
+        [
+          "libstandardloop-logger.dylib",
+          "libstandardloop-util.dylib",
+          "libstandardloop-collections.dylib",
+          "libstandardloop-testing.dylib",
+          "libstandardloop-dynstring.dylib",
+        ]
     cmds:
-      - cp /usr/local/lib/standardloop/libstandardloop-util.dylib ./
-      - cp /usr/local/lib/standardloop/libstandardloop-collections.dylib ./
-      - leaks --atExit -- ./{{.TEST_EXECUTABLE_NAME}}
-      - rm libstandardloop-util.dylib
-      - rm libstandardloop-collections.dylib
+      - |
+        {{range .DYLIBS}}
+        cp {{$.DYLIB_PATH}}{{.}} . {{end}}
+        leaks --atExit -- ./{{.TEST_EXECUTABLE_NAME}}
+        {{range .DYLIBS}}
+        rm {{.}} {{end}}

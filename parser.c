@@ -1,3 +1,4 @@
+#include <assert.h>
 #include <ctype.h>
 #include <errno.h>
 #include <stdbool.h>
@@ -6,35 +7,29 @@
 #include <string.h>
 
 #include <standardloop/collections.h>
+#include <standardloop/logger.h>
 
 #include "./json.h"
 
+#define ENTER_FUNC_LOG Log(TRACE, "entering %s...", __PRETTY_FUNCTION__);
+
 static void nextJSONToken(JSONParser *);
-static JSONValue *parse(JSONParser *);
-static JSONValue *parseList(JSONParser *);
+static JSON *parse(JSONParser *);
+static Item *parseList(JSONParser *);
 static bool parseListErrorHelper(JSONParser *);
-static bool parseListLoopChecker(JSONParser *);
 
-static JSONValue *parseObj(JSONParser *);
+static Item *parseObj(JSONParser *);
 static bool parseObjErrorHelper(JSONParser *);
-static bool parseObjLoopChecker(JSONParser *);
 
-static JSONValue *parseNumber(JSONParser *);
-static JSONValue *initQuickJSONValue(enum JSONValueType, void *);
+static Item *parseNumber(JSONParser *);
 
 static bool isCharInString(const char *, char);
 
-extern JSONParser *JSONParserInit(JSONLexer *lexer)
+extern JSONParser *JSONParserInit(FILE *file_ptr)
 {
-    if (lexer == NULL)
-    {
-        return NULL;
-    }
-
     JSONParser *parser = malloc(sizeof(JSONParser));
     if (parser == NULL)
     {
-        FreeJSONLexer(lexer);
         errno = ENOMEM;
         return NULL;
     }
@@ -42,7 +37,7 @@ extern JSONParser *JSONParserInit(JSONLexer *lexer)
     parser->input_error = false;
     parser->memory_error = false;
     parser->error_message = NULL;
-    parser->lexer = lexer;
+    parser->lexer = JSONLexerInit(file_ptr);
     parser->list_nested = 0;
     parser->obj_nested = 0;
     parser->current_token = NULL;
@@ -53,32 +48,31 @@ extern JSONParser *JSONParserInit(JSONLexer *lexer)
     return parser;
 }
 
-extern void FreeJSONParser(JSONParser *parser)
+extern void JSONParserFree(JSONParser *parser)
 {
-
     if (parser != NULL)
     {
         if (parser->lexer != NULL)
         {
-            FreeJSONLexer(parser->lexer);
+            JSONLexerFree(parser->lexer);
         }
         if (parser->current_token != NULL)
         {
-            FreeJSONToken(parser->current_token);
+            JSONTokenFree(parser->current_token);
         }
         if (parser->peek_token != NULL)
         {
-            FreeJSONToken(parser->peek_token);
+            JSONTokenFree(parser->peek_token);
         }
         free(parser);
     }
 }
 
-extern void PrintParserError(JSONParser *parser)
+extern void JSONParserPrintError(JSONParser *parser)
 {
     if (parser->current_token != NULL)
     {
-        PrintJSONToken(parser->current_token, false);
+        JSONTokenPrint(parser->current_token, false);
     }
     if (parser->input_error == true)
     {
@@ -95,7 +89,8 @@ static void nextJSONToken(JSONParser *parser)
     {
         return;
     }
-    FreeJSONToken(parser->current_token);
+    JSONTokenPrint(parser->current_token, true);
+    JSONTokenFree(parser->current_token);
     parser->current_token = parser->peek_token;
     if (parser->current_token != NULL)
     {
@@ -119,7 +114,7 @@ static void nextJSONToken(JSONParser *parser)
     parser->peek_token = JSONLex(parser->lexer);
 }
 
-static bool parseListErrorHelper(JSONParser *parser)
+[[maybe_unused]] static bool parseListErrorHelper(JSONParser *parser)
 {
     // printf("%lld\n", parser->list_nested);
     if (parser->input_error == true)
@@ -132,7 +127,7 @@ static bool parseListErrorHelper(JSONParser *parser)
         parser->error_message = "Illegal token found";
         return true;
     }
-    if (parser->peek_token->type == JSONTokenEOF &&
+    if (parser->peek_token->type == JSONTokenEndStream &&
         parser->current_token->type != JSONTokenCloseBracket)
     {
         parser->input_error = true;
@@ -140,7 +135,7 @@ static bool parseListErrorHelper(JSONParser *parser)
         return true;
     }
     if (parser->current_token->type == JSONTokenCloseBracket &&
-        parser->peek_token->type != JSONTokenEOF &&
+        parser->peek_token->type != JSONTokenEndStream &&
         parser->peek_token->type != JSONTokenCloseBracket &&
         parser->peek_token->type != JSONTokenCloseCurlyBrace &&
         parser->peek_token->type != JSONTokenComma)
@@ -150,7 +145,7 @@ static bool parseListErrorHelper(JSONParser *parser)
         return true;
     }
     if (parser->current_token->type == JSONTokenCloseBracket &&
-        parser->peek_token->type == JSONTokenEOF &&
+        parser->peek_token->type == JSONTokenEndStream &&
         (parser->list_nested != 0 || parser->obj_nested != 0))
     {
         parser->input_error = true;
@@ -170,87 +165,111 @@ static bool parseListErrorHelper(JSONParser *parser)
     return false;
 }
 
-static inline bool parseListLoopChecker(JSONParser *parser)
+static Item *parseList(JSONParser *parser)
 {
-    if (parser->current_token->type == JSONTokenCloseBracket &&
-        parser->peek_token->type == JSONTokenComma)
-    {
-        nextJSONToken(parser); // skip comma
-        return true;
-    }
-    if (parser->current_token->type == JSONTokenCloseBracket &&
-        parser->peek_token->type == JSONTokenEOF && parser->list_nested == 0)
-    {
-        return true;
-    }
-    if (parser->current_token->type == JSONTokenCloseBracket &&
-        parser->peek_token->type == JSONTokenCloseCurlyBrace)
-    {
-        return true;
-    }
-    if (parser->current_token->type == JSONTokenCloseBracket &&
-        parser->peek_token->type == JSONTokenCloseBracket)
-    {
-        return true;
-    }
-    return false;
-}
+    assert(parser->current_token->type == JSONTokenOpenBracket);
 
-static JSONValue *parseList(JSONParser *parser)
-{
-    JSONValue *json_value = malloc(sizeof(JSONValue));
-    if (json_value == NULL)
-    {
-        parser->memory_error = true;
-        parser->error_message = "[ERROR]: not enough memory for creating "
-                                "JSONValue inside parseList";
-        return NULL;
-    }
-    if (parser->current_token->type != JSONTokenOpenBracket)
-    {
-        JSONValueFree(json_value);
-        return NULL;
-    }
     List *list = ListInitDefault();
     if (list == NULL)
     {
-        parser->memory_error = true;
-        parser->error_message = "[ERROR]: not enough memory for creating "
-                                "DynamicArray inside parseList";
+        // parser->memory_error = true;
+        // parser->error_message = "[ERROR]: not enough memory for creating "
+        //                         "DynamicArray inside parseList";
+        Log(FATAL, "function: %s line: %d", __FUNCTION__, __LINE__);
         return NULL;
+    }
+    Item *list_item =
+        ItemInit(list, &SL_COLLECTIONS_TYPE_LIST, &ItemValueListOperations);
+
+    if (list_item == NULL)
+    {
+        // parser->memory_error = true;
+        // parser->error_message = "[ERROR]: not enough memory for creating "
+        //                         "DynamicArray inside parseList";
+        Log(FATAL, "function: %s line: %d", __FUNCTION__, __LINE__);
+        return NULL;
+    }
+
+    // if it is an empty array
+    // []
+    // just return now
+    if (parser->current_token->type == JSONTokenOpenBracket &&
+        parser->peek_token->type == JSONTokenCloseBracket)
+    {
+        nextJSONToken(parser);
+        return list_item;
+    }
+    else
+    {
+        assert(parser->current_token->type == JSONTokenOpenBracket);
     }
     while (ALWAYS)
     {
-        JSONValue *list_value = parse(parser);
-        if (parseListErrorHelper(parser))
+        nextJSONToken(parser);
+        if (parser->current_token->type == JSONTokenCloseBracket)
         {
-            ListFree(list);
-            JSONValueFree(json_value);
-            // parser->input_error; // parseListErrorHelper writes this value
-            // parser->input_error; // parseListErrorHelper writes this value
-            return NULL;
+            if (parser->peek_token->type == JSONTokenComma)
+            {
+                nextJSONToken(parser); // skip comma
+                break;
+            }
+            if (parser->peek_token->type == JSONTokenEndStream)
+            {
+                break;
+            }
+            if (parser->peek_token->type == JSONTokenCloseCurlyBrace)
+            {
+                break;
+            }
+            if (parser->peek_token->type == JSONTokenCloseBracket)
+            {
+                break;
+            }
         }
+        if (parser->current_token->type == JSONTokenComma)
+        {
+            Log(TRACE, "found a comma, checking if peek token is valud...");
+            if (parser->peek_token->type == JSONTokenIllegal ||
+                parser->peek_token->type == JSONTokenEndStream ||
+                parser->peek_token->type == JSONTokenColon ||
+                parser->peek_token->type == JSONTokenComma ||
+                parser->peek_token->type == JSONTokenCloseBracket ||
+                parser->peek_token->type == JSONTokenCloseCurlyBrace)
+            {
+                Log(FATAL, "comma is incorrect: %s line:%d", __FUNCTION__,
+                    __LINE__);
+                ItemFree(list_item);
+                // parser->input_error; // parseListErrorHelper writes this
+                // value parser->input_error; // parseListErrorHelper writes
+                // this value
+                return NULL;
+            }
+            else
+            {
+                nextJSONToken(parser);
+            }
+        }
+
+        Item *list_value = parse(parser);
         if (list_value == NULL)
         {
-            // PrintJSONToken(parser->current_token, false);
+            // JSONTokenPrint(parser->current_token, false);
+            JSONTokenPrint(parser->current_token, false);
+            JSONTokenPrint(parser->peek_token, false);
+            Log(FATAL, "list_value is NULL in function: %s line:%d",
+                __FUNCTION__, __LINE__);
+            exit(1);
         }
         else
         {
-            ListAddLast(list,
-                        ItemInit(list_value, &ItemValueJSONValueOperations));
-        }
-        if (parseListLoopChecker(parser))
-        {
-            break;
+            Log(TRACE, "adding to the list...");
+            ListAddLast(list, list_value);
         }
     }
-
-    json_value->value_type = JSONLIST_t;
-    json_value->list = list;
-    return json_value;
+    return list_item;
 }
 
-static bool parseObjErrorHelper(JSONParser *parser)
+[[maybe_unused]] static bool parseObjErrorHelper(JSONParser *parser)
 {
     if (parser->input_error)
     {
@@ -263,14 +282,14 @@ static bool parseObjErrorHelper(JSONParser *parser)
         parser->error_message = "Illegal token found";
         return true;
     }
-    if (parser->peek_token->type == JSONTokenEOF &&
+    if (parser->peek_token->type == JSONTokenEndStream &&
         parser->current_token->type != JSONTokenCloseCurlyBrace)
     {
         parser->input_error = true;
         parser->error_message = "Closing Brace not found";
         return true;
     }
-    if (parser->peek_token->type == JSONTokenEOF &&
+    if (parser->peek_token->type == JSONTokenEndStream &&
         parser->current_token->type == JSONTokenCloseCurlyBrace &&
         (parser->obj_nested != 0 || parser->list_nested != 0))
     {
@@ -279,7 +298,7 @@ static bool parseObjErrorHelper(JSONParser *parser)
         return true;
     }
     if (parser->current_token->type == JSONTokenCloseCurlyBrace &&
-        parser->peek_token->type != JSONTokenEOF &&
+        parser->peek_token->type != JSONTokenEndStream &&
         parser->peek_token->type != JSONTokenCloseBracket &&
         parser->peek_token->type != JSONTokenCloseCurlyBrace &&
         parser->peek_token->type != JSONTokenComma)
@@ -292,185 +311,145 @@ static bool parseObjErrorHelper(JSONParser *parser)
     return false;
 }
 
-static bool parseObjLoopChecker(JSONParser *parser)
+static Item *parseObj(JSONParser *parser)
 {
-    if (parser->current_token->type == JSONTokenCloseCurlyBrace &&
-        parser->peek_token->type == JSONTokenComma)
-    {
-        nextJSONToken(parser);
-        return true;
-    }
-    if (parser->current_token->type == JSONTokenCloseCurlyBrace &&
-        parser->peek_token->type == JSONTokenCloseCurlyBrace)
-    {
-        nextJSONToken(parser);
-        return true;
-    }
-    if (parser->current_token->type == JSONTokenCloseCurlyBrace &&
-        parser->peek_token->type == JSONTokenEOF)
-    {
-        return true;
-    }
-    if (parser->current_token->type == JSONTokenCloseCurlyBrace &&
-        parser->peek_token->type == JSONTokenCloseBracket)
-    {
-        return true;
-    }
-    return false;
-}
-
-static JSONValue *parseObj(JSONParser *parser)
-{
+    assert(parser->current_token->type == JSONTokenOpenCurlyBrace);
     if (parser == NULL)
     {
         return NULL;
     }
-    JSONValue *json_value = malloc(sizeof(JSONValue));
-    if (json_value == NULL)
-    {
-        parser->memory_error = true;
-        parser->error_message =
-            "[ERROR]: not enough memory for creating JSONValue inside parseObj";
-        return NULL;
-    }
 
+    // no complex keys in json
     HashMap *map = HashMapInitDefault();
     if (map == NULL)
     {
-        parser->memory_error = true;
-        parser->error_message = "[ERROR]: not enough memory for creating "
-                                "JSONHashMap inside parseObj";
+        Log(FATAL, "not enough memory for creating map inside parseObj");
         return NULL;
     }
+    Item *map_item = ItemInit(map, &SL_COLLECTIONS_TYPE_HASHMAP,
+                              &ItemValueHashMapOperations);
+    if (map_item == NULL)
+    {
+        Log(FATAL, "not enough memory for creating map_item inside parseObj");
+        return NULL;
+    }
+
+    if (parser->current_token->type == JSONTokenOpenCurlyBrace &&
+        parser->peek_token->type == JSONTokenCloseCurlyBrace)
+    {
+        nextJSONToken(parser);
+        return map_item;
+    }
+    else
+    {
+        assert(parser->current_token->type == JSONTokenOpenCurlyBrace);
+    }
+
     while (ALWAYS)
     {
-        if (parseObjErrorHelper(parser))
-        {
-            HashMapFree(map);
-            JSONValueFree(json_value);
-            // parser->input_error; // parseObjErrorHelper writes this value
-            // parser->error_message; // parseObjErrorHelper writes this value
-            return NULL;
-        }
+        nextJSONToken(parser);
+        // if (parseObjErrorHelper(parser))
+        // {
+        //     ItemFree(map_item);
+        //     // parser->input_error; // parseObjErrorHelper writes this value
+        //     // parser->error_message; // parseObjErrorHelper writes this
+        //     value return NULL;
+        // }
 
-        if (parseObjLoopChecker(parser))
+        if (parser->current_token->type == JSONTokenCloseCurlyBrace)
         {
-            break;
-        }
-
-        JSONValue *obj_key = parse(parser);
-        if (obj_key != NULL &&
-            (obj_key->str == NULL || obj_key->value_type != JSONSTRING_t))
-        {
-            HashMapFree(map);
-            JSONValueFree(obj_key);
-            JSONValueFree(json_value);
-            parser->input_error = true;
-            parser->error_message = "Object key must be a string";
-            return NULL;
-        }
-        // FIXME, maybe just else?
-        if (obj_key != NULL && obj_key->str != NULL)
-        {
-            if (parser->peek_token->type == JSONTokenColon)
+            if (parser->peek_token->type == JSONTokenComma)
             {
-                // printf("[JOSH]: %s\n", (char *)obj_key->value);
+                nextJSONToken(parser);
+                break;
+            }
+            if (parser->peek_token->type == JSONTokenCloseCurlyBrace)
+            {
+                // nextJSONToken(parser);
+                break;
+            }
+            if (parser->peek_token->type == JSONTokenEndStream)
+            {
+                break;
+            }
+            if (parser->peek_token->type == JSONTokenCloseBracket)
+            {
+                break;
+            }
+        }
+
+        // Log(TRACE, "trying to parse object key...");
+        Item *obj_key = parse(parser);
+        if (obj_key == NULL)
+        {
+            Log(FATAL, "obj_key == NULL line: %d", __LINE__);
+            exit(1);
+        }
+
+        if ((obj_key->value == NULL ||
+             obj_key->type_id != &SL_COLLECTIONS_TYPE_STRING))
+        {
+            ItemFree(obj_key);
+            ItemFree(map_item);
+            // parser->input_error = true;
+            // parser->error_message = "Object key must be a string";
+            Log(FATAL, "Object key must be a string: %d", __LINE__);
+            return NULL;
+        }
+        else
+        {
+            nextJSONToken(parser);
+            if (parser->current_token->type == JSONTokenColon)
+            {
+                // Log(TRACE, "Found a JSONTokenColon");
                 nextJSONToken(parser); // skip over colon
-                if (!IsJSONTokenValueType(parser->peek_token, true))
+                if (!IsJSONTokenValueType(parser->current_token, true))
                 {
-                    HashMapFree(map);
-                    JSONValueFree(obj_key);
-                    JSONValueFree(json_value);
+                    ItemFree(obj_key);
+                    ItemFree(map_item);
                     parser->input_error = true;
                     parser->error_message =
                         "Invalid JSONToken after colon, expecting value";
+                    Log(FATAL,
+                        "Invalid JSONToken after colon, expecting value: %d",
+                        __LINE__);
                     return NULL;
-                }
-                JSONValue *obj_value = parse(parser);
-                if (obj_value == NULL)
-                {
-                    // PrintJSONToken(parser->current_token, false);
-                    // PrintJSONToken(parser->peek_token, false);
-                    printf("FIXME\n");
-                    printf("this should never be NULL\n");
                 }
                 else
                 {
-                    HashMapInsert(map,
-                                  HashMapItemInit(
-                                      obj_key->str,
-                                      ItemInit(obj_value,
-                                               &ItemValueJSONValueOperations)));
+                    // Log(TRACE,
+                    //     "After colon, the next token looks like a legit
+                    //     value");
+                }
+                // Log(TRACE, "Parsing value now...");
+                Item *obj_value = parse(parser);
+                if (obj_value == NULL)
+                {
+                    JSONTokenPrint(parser->current_token, false);
+                    JSONTokenPrint(parser->peek_token, false);
+                    Log(FATAL, "line: %d", __LINE__);
+                    exit(1);
+                }
+                else
+                {
+                    // Log(TRACE, "inserting into map....");
+                    HashMapInsert(map, obj_key->value, obj_value);
+                    // ItemFree(obj_key);
                 }
             }
             else
             {
-                HashMapFree(map);
-                JSONValueFree(obj_key);
-                JSONValueFree(json_value);
+                ItemFree(obj_key);
+                ItemFree(map_item);
                 parser->input_error = true;
                 parser->error_message = "Colon not found after key";
+                Log(FATAL, "line: %d", __LINE__);
                 return NULL;
             }
-            free(obj_key);
+            ItemFree(obj_key);
         }
     }
-    json_value->value_type = JSONOBJ_t;
-    json_value->obj = map;
-    return json_value;
-}
-
-// Can this be combined with JSONValueInit?
-static JSONValue *initQuickJSONValue(enum JSONValueType value_type, void *value)
-{
-    JSONValue *json_value = malloc(sizeof(JSONValue));
-    if (json_value == NULL)
-    {
-        return NULL;
-    }
-    if (value_type == JSONSTRING_t)
-    {
-        json_value->str = value;
-    }
-    else if (value_type == JSONNULL_t)
-    {
-        free(value);
-    }
-    else if (value_type == JSONBOOL_t)
-    {
-        bool *new_bool = malloc(sizeof(bool));
-        if (((char *)value)[0] == 't')
-        {
-            *new_bool = true;
-        }
-        else
-        {
-            *new_bool = false;
-        }
-        json_value->boolean = new_bool;
-        free(value);
-    }
-    else if (value_type == JSONNUMBER_DOUBLE_t)
-    {
-        double *new_double = malloc(sizeof(double));
-        *new_double = atof((char *)value);
-        json_value->num_double = new_double;
-        free(value);
-    }
-    else if (value_type == JSONNUMBER_INT_t)
-    {
-        int64_t *new_int = malloc(sizeof(int64_t));
-        *new_int = (int64_t)atof((char *)value);
-        json_value->num_int = new_int;
-        free(value);
-    }
-    else
-    {
-        // json_value->value = NULL;
-        // free(value); // FIXME
-    }
-    json_value->value_type = value_type;
-    return json_value;
+    return map_item;
 }
 
 static bool isCharInString(const char *input_str, char checker)
@@ -486,12 +465,12 @@ static bool isCharInString(const char *input_str, char checker)
     return false;
 }
 
-static JSONValue *parseNumber(JSONParser *parser)
+static Item *parseNumber(JSONParser *parser)
 {
-    if (parser == NULL)
-    {
-        return NULL;
-    }
+    ENTER_FUNC_LOG
+    assert(parser != NULL);
+    assert(parser->current_token->type == JSONTokenNumber);
+    // JSONTokenPrint(parser->current_token, true);
     // FIXME:
     // there is an issue here where number such as 1e-2 are actually decimals
     // For now all scientific notation with be made into a floating point
@@ -499,73 +478,76 @@ static JSONValue *parseNumber(JSONParser *parser)
         isCharInString(parser->current_token->literal, 'e') ||
         isCharInString(parser->current_token->literal, 'E'))
     {
-        return initQuickJSONValue(JSONNUMBER_DOUBLE_t,
-                                  parser->current_token->literal);
+        // Log(TRACE, "found a double number");
+        return ItemInit(
+            DoubleInit(atof((char *)parser->current_token->literal)),
+            &SL_COLLECTIONS_TYPE_DOUBLE, &ItemValueDoubleOperations);
     }
     else
     {
-        return initQuickJSONValue(JSONNUMBER_INT_t,
-                                  parser->current_token->literal);
+        // Log(TRACE, "found an integer number");
+        return ItemInit(
+            IntInit((int)atof((char *)parser->current_token->literal)),
+            &SL_COLLECTIONS_TYPE_INT, &ItemValueIntOperations);
     }
 }
 
-static JSONValue *parse(JSONParser *parser)
+static Item *parse(JSONParser *parser)
 {
     if (parser == NULL)
     {
         errno = EINVAL;
         return NULL;
     }
-    nextJSONToken(parser);
-    JSONValue *return_value = NULL;
+    Item *return_value = NULL;
 
     if (parser->current_token->type == JSONTokenOpenCurlyBrace)
     {
-        // printf("Parsing Object!\n");
-        // parser->obj_nested++;
         return_value = parseObj(parser);
     }
     else if (parser->current_token->type == JSONTokenCloseCurlyBrace)
     {
-        // printf("found a JSONTokenCloseBracket\n");
-        // parser->obj_nested--;
     }
     else if (parser->current_token->type == JSONTokenOpenBracket)
     {
-        // printf("Parsing List!\n");
-        // parser->list_nested++;
-        // PrintJSONToken(parser->peek_token, false);
         return_value = parseList(parser);
     }
     else if (parser->current_token->type == JSONTokenCloseBracket)
     {
-        // printf("found a JSONTokenCloseBracket\n");
-        // parser->list_nested--;
     }
     else if (parser->current_token->type == JSONTokenString)
     {
         // printf("JSONTokenString\n");
         return_value =
-            initQuickJSONValue(JSONSTRING_t, parser->current_token->literal);
+            ItemInit(StringInit(parser->current_token->literal),
+                     &SL_COLLECTIONS_TYPE_STRING, &ItemValueStringOperations);
     }
     else if (parser->current_token->type == JSONTokenNumber)
     {
+        // Log(TRACE, "line: %d parser->current_token->type == JSONTokenNumber",
+        //     __LINE__);
         return_value = parseNumber(parser);
     }
-    else if (parser->current_token->type == JSONTokenBool)
+    else if (parser->current_token->type == JSONTokenBoolTrue)
     {
-        return_value =
-            initQuickJSONValue(JSONBOOL_t, parser->current_token->literal);
+        return_value = ItemInit(BoolInit(true), &SL_COLLECTIONS_TYPE_BOOL,
+                                &ItemValueBoolOperations);
+    }
+    else if (parser->current_token->type == JSONTokenBoolFalse)
+    {
+        return_value = ItemInit(BoolInit(false), &SL_COLLECTIONS_TYPE_BOOL,
+                                &ItemValueBoolOperations);
     }
     else if (parser->current_token->type == JSONTokenNULL)
     {
-        // printf("test\n");
-        return_value =
-            initQuickJSONValue(JSONNULL_t, parser->current_token->literal);
+        // Log(TRACE, "line: %d parser->current_token->type == JSONTokenNULL",
+        //     __LINE__);
+        return_value = ItemInit(NullInit(), &SL_COLLECTIONS_TYPE_NULL,
+                                &ItemValueNullOperations);
     }
     else if (parser->current_token->type == JSONTokenIllegal)
     {
-        // exit(100);
+        exit(100);
     }
 
     return return_value;
@@ -576,68 +558,67 @@ static JSONValue *parse(JSONParser *parser)
 
 extern void PrintErrorLine(JSONParser *parser)
 {
-    if (parser == NULL || parser->lexer == NULL || parser->lexer->input == NULL)
+    if (parser == NULL || parser->lexer == NULL ||
+        parser->lexer->file_ptr == NULL)
     {
         return;
     }
+    return;
 
-    char *json_str_iterator = parser->lexer->input +
-                              parser->current_token->start -
-                              PRINT_ERROR_LINE_PREFIX_OFFSET;
-    for (u_int32_t i =
-             parser->current_token->start - PRINT_ERROR_LINE_PREFIX_OFFSET;
-         i < parser->current_token->end + PRINT_ERROR_LINE_SUFFIX_OFFSET; i++)
-    {
-        if (json_str_iterator == NULL || *json_str_iterator == NULL_CHAR)
-        {
-            break;
-        }
-        printf("%c", *json_str_iterator);
-        json_str_iterator++;
-    }
-    printf("\n");
-
-    for (u_int32_t i =
-             parser->current_token->start - PRINT_ERROR_LINE_PREFIX_OFFSET;
-         i < parser->current_token->end + PRINT_ERROR_LINE_SUFFIX_OFFSET; i++)
-    {
-        if (i >= parser->current_token->start)
-        {
-            printf("^");
-        }
-        else
-        {
-            printf(" ");
-        }
-    }
-    printf("\n");
+    //     char *json_str_iterator = parser->lexer->input +
+    //                               parser->current_token->start -
+    //                               PRINT_ERROR_LINE_PREFIX_OFFSET;
+    //     for (u_int32_t i =
+    //              parser->current_token->start -
+    //              PRINT_ERROR_LINE_PREFIX_OFFSET;
+    //          i < parser->current_token->end + PRINT_ERROR_LINE_SUFFIX_OFFSET;
+    //          i++)
+    //     {
+    //         if (json_str_iterator == NULL || *json_str_iterator == NULL_CHAR)
+    //         {
+    //             break;
+    //         }
+    //         printf("%c", *json_str_iterator);
+    //         json_str_iterator++;
+    //     }
+    //     printf("\n");
+    //
+    //     for (u_int32_t i =
+    //              parser->current_token->start -
+    //              PRINT_ERROR_LINE_PREFIX_OFFSET;
+    //          i < parser->current_token->end + PRINT_ERROR_LINE_SUFFIX_OFFSET;
+    //          i++)
+    //     {
+    //         if (i >= parser->current_token->start)
+    //         {
+    //             printf("^");
+    //         }
+    //         else
+    //         {
+    //             printf(" ");
+    //         }
+    //     }
+    //     printf("\n");
 }
 
-extern JSON *ParseJSON(JSONParser *parser)
+extern JSON *JSONParse(JSONParser *parser)
 {
-    if (parser == NULL)
-    {
-        return NULL;
-    }
-    JSON *json = JSONInit();
+    assert(parser != NULL);
+    assert(parser->peek_token != NULL &&
+           parser->peek_token->type == JSONTokenStartStream);
+    nextJSONToken(parser);
+    assert(parser->current_token->type == JSONTokenStartStream);
+    nextJSONToken(parser);
+
+    JSON *json = parse(parser);
     if (json == NULL)
     {
-        FreeJSONParser(parser);
-        errno = ENOMEM;
-        return NULL;
-    }
-    json->root = ItemInit(parse(parser), &ItemValueJSONValueOperations);
-    // probably want the error to be on JSON obj so it can be read before being
-    // freed right now it just prints to stdout, but for cerver, we would want
-    // access to that error message
-    if (json->root == NULL)
-    {
-        PrintErrorLine(parser);
-        PrintParserError(parser);
-        FreeJSONParser(parser);
+        // PrintErrorLine(parser);
+        JSONParserPrintError(parser);
+        JSONParserFree(parser);
         JSONFree(json);
         return NULL;
     }
-    FreeJSONParser(parser);
+    JSONParserFree(parser);
     return json;
 }
