@@ -1,4 +1,3 @@
-#include <_stdio.h>
 #include <assert.h>
 #include <ctype.h>
 #include <errno.h>
@@ -90,6 +89,7 @@ static void nextJSONToken(JSONParser *parser)
     {
         return;
     }
+    JSONTokenPrint(parser->current_token, true);
     JSONTokenFree(parser->current_token);
     parser->current_token = parser->peek_token;
     if (parser->current_token != NULL)
@@ -319,6 +319,7 @@ static Item *parseObj(JSONParser *parser)
         return NULL;
     }
 
+    // no complex keys in json
     HashMap *map = HashMapInitDefault();
     if (map == NULL)
     {
@@ -364,7 +365,7 @@ static Item *parseObj(JSONParser *parser)
             }
             if (parser->peek_token->type == JSONTokenCloseCurlyBrace)
             {
-                nextJSONToken(parser);
+                // nextJSONToken(parser);
                 break;
             }
             if (parser->peek_token->type == JSONTokenEndStream)
@@ -377,7 +378,7 @@ static Item *parseObj(JSONParser *parser)
             }
         }
 
-        Log(TRACE, "trying to parse object key...");
+        // Log(TRACE, "trying to parse object key...");
         Item *obj_key = parse(parser);
         if (obj_key == NULL)
         {
@@ -400,7 +401,7 @@ static Item *parseObj(JSONParser *parser)
             nextJSONToken(parser);
             if (parser->current_token->type == JSONTokenColon)
             {
-                Log(TRACE, "Found a JSONTokenColon");
+                // Log(TRACE, "Found a JSONTokenColon");
                 nextJSONToken(parser); // skip over colon
                 if (!IsJSONTokenValueType(parser->current_token, true))
                 {
@@ -416,10 +417,11 @@ static Item *parseObj(JSONParser *parser)
                 }
                 else
                 {
-                    Log(TRACE,
-                        "After colon, the next token looks like a legit value");
+                    // Log(TRACE,
+                    //     "After colon, the next token looks like a legit
+                    //     value");
                 }
-                Log(TRACE, "Parsing value now...");
+                // Log(TRACE, "Parsing value now...");
                 Item *obj_value = parse(parser);
                 if (obj_value == NULL)
                 {
@@ -430,9 +432,9 @@ static Item *parseObj(JSONParser *parser)
                 }
                 else
                 {
-                    Log(TRACE, "inserting into map....");
-                    HashMapInsert(map,
-                                  HashMapItemInit(obj_key->value, obj_value));
+                    // Log(TRACE, "inserting into map....");
+                    HashMapInsert(map, obj_key->value, obj_value);
+                    // ItemFree(obj_key);
                 }
             }
             else
@@ -444,7 +446,7 @@ static Item *parseObj(JSONParser *parser)
                 Log(FATAL, "line: %d", __LINE__);
                 return NULL;
             }
-            free(obj_key); // just free the item, we keep the obj_key->value
+            ItemFree(obj_key);
         }
     }
     return map_item;
