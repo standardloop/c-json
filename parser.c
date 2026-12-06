@@ -348,6 +348,24 @@ static Item *parseObj(JSONParser *parser)
     while (ALWAYS)
     {
         nextJSONToken(parser);
+        if (parser->current_token->type == JSONTokenComma)
+        {
+            if (!IsJSONTokenValueType(parser->peek_token, true))
+            {
+                ItemFree(map_item);
+                // parser->input_error = true;
+                // parser->error_message = "Object key must be a string";
+                Log(ERROR,
+                    "when parsing an obj, after a comma there must be a value: "
+                    "%d",
+                    __LINE__);
+                return NULL;
+            }
+            else
+            {
+                nextJSONToken(parser);
+            }
+        }
         // if (parseObjErrorHelper(parser))
         // {
         //     ItemFree(map_item);
@@ -382,8 +400,12 @@ static Item *parseObj(JSONParser *parser)
         Item *obj_key = parse(parser);
         if (obj_key == NULL)
         {
-            Log(FATAL, "obj_key == NULL line: %d", __LINE__);
-            exit(1);
+            JSONTokenPrint(parser->current_token, true);
+            JSONTokenPrint(parser->peek_token, true);
+            Log(ERROR, "obj_key == NULL line: %d", __LINE__);
+            ItemFree(obj_key);
+            ItemFree(map_item);
+            return NULL;
         }
 
         if ((obj_key->value == NULL ||
@@ -393,7 +415,7 @@ static Item *parseObj(JSONParser *parser)
             ItemFree(map_item);
             // parser->input_error = true;
             // parser->error_message = "Object key must be a string";
-            Log(FATAL, "Object key must be a string: %d", __LINE__);
+            Log(ERROR, "Object key must be a string: %d", __LINE__);
             return NULL;
         }
         else
