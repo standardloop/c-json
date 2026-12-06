@@ -14,12 +14,12 @@
 
 extern JSON *JSONFromFile(char *file_name)
 {
-    Log(TRACE, "%s with args file_name: %s", __FUNCTION__, file_name);
+    // Log(TRACE, "%s with args file_name: %s", __FUNCTION__, file_name);
     FILE *file_ptr = fopen(file_name, "rb");
     if (file_ptr == NULL)
     {
-        Log(FATAL, "file_ptr is NULL in %s", __FUNCTION__);
-        exit(1);
+        Log(ERROR, "file_ptr is NULL in %s", __FUNCTION__);
+        return NULL;
     }
     // Log(TRACE, "%s", __FUNCTION__);
     if (file_ptr == NULL)

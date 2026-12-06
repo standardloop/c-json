@@ -89,7 +89,7 @@ static void nextJSONToken(JSONParser *parser)
     {
         return;
     }
-    JSONTokenPrint(parser->current_token, true);
+    // JSONTokenPrint(parser->current_token, true);
     JSONTokenFree(parser->current_token);
     parser->current_token = parser->peek_token;
     if (parser->current_token != NULL)
@@ -467,7 +467,7 @@ static bool isCharInString(const char *input_str, char checker)
 
 static Item *parseNumber(JSONParser *parser)
 {
-    ENTER_FUNC_LOG
+    // ENTER_FUNC_LOG
     assert(parser != NULL);
     assert(parser->current_token->type == JSONTokenNumber);
     // JSONTokenPrint(parser->current_token, true);

@@ -6,7 +6,7 @@
 int main(void)
 {
     TestingInit();
-    // TestLexer();
+    TestLexer();
     TestJSON();
     TestingTearDown();
     return EXIT_SUCCESS;
