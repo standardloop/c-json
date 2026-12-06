@@ -1,0 +1,10 @@
+Checks: "-*,readability-identifier-naming"
+CheckOptions:
+  - key: readability-identifier-naming.GlobalFunctionCase
+    value: CamelCase # clang-tidy's "CamelCase" = CapitalCase / PascalCase
+  - key: readability-identifier-naming.StaticFunctionCase # not available, see below
+    value: camelBack
+  - key: readability-identifier-naming.VariableCase
+    value: lower_case
+
+ExtraArgs: ["-I/usr/local/include"]

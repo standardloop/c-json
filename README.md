@@ -104,6 +104,8 @@ task: Available tasks for this project:
 * test:run
 * clean
 * fmt
+* lint
+* gen:compilecommands   Generates compile_commands.json
 * docs
 * test:leaks            Run macOS leaks on the test program.
 ```

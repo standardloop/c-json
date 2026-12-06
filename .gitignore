@@ -70,3 +70,4 @@ doxygen/
 test-sanitize
 testfiles/playground.json
 testfiles/playground-large.json
+compile_commands.json

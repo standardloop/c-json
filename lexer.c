@@ -22,10 +22,10 @@ static void skipWhitespace(JSONLexer *);
 //
 // static bool isDigitOrMinusSign(char);
 
-void reload(JSONLexer *lexer);
-char peek(JSONLexer *lexer, size_t offset);
+static void reload(JSONLexer *lexer);
+static char peek(JSONLexer *lexer, size_t offset);
 
-char peek(JSONLexer *lexer, size_t offset)
+static char peek(JSONLexer *lexer, size_t offset)
 {
     size_t target_pos = lexer->cursor + offset;
 
@@ -60,7 +60,7 @@ char peek(JSONLexer *lexer, size_t offset)
     return NULL_CHAR;
 }
 
-void reload(JSONLexer *lexer)
+static void reload(JSONLexer *lexer)
 {
     if (lexer->cursor >= CHUNK_SIZE)
     {
