@@ -22,8 +22,6 @@
 #define JSON_NULL "null"
 /// @endcond
 
-// extern ItemValueOperations ItemValueJSONValueOperations;
-
 typedef Item JSON; // a single Item
 
 extern JSON *JSONInit();

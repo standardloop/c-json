@@ -213,7 +213,7 @@ static void pushObjListToStack(Stack *s, char c)
     char *flow_entry_char = malloc(sizeof(char));
     *flow_entry_char = c;
     Item *flow_entry = ItemInit(flow_entry_char, &SL_COLLECTIONS_TYPE_STRING,
-                                &ItemValueStringOperations);
+                                &ITEM_VALUE_STRING_DEFAULT_OPERATIONS);
     StackPush(s, flow_entry);
 }
 

@@ -178,8 +178,8 @@ static Item *parseList(JSONParser *parser)
         Log(FATAL, "function: %s line: %d", __FUNCTION__, __LINE__);
         return NULL;
     }
-    Item *list_item =
-        ItemInit(list, &SL_COLLECTIONS_TYPE_LIST, &ItemValueListOperations);
+    Item *list_item = ItemInit(list, &SL_COLLECTIONS_TYPE_LIST,
+                               &ITEM_VALUE_LIST_DEFAULT_OPERATIONS);
 
     if (list_item == NULL)
     {
@@ -327,7 +327,7 @@ static Item *parseObj(JSONParser *parser)
         return NULL;
     }
     Item *map_item = ItemInit(map, &SL_COLLECTIONS_TYPE_HASHMAP,
-                              &ItemValueHashMapOperations);
+                              &ITEM_VALUE_HASHMAP_DEFAULT_OPERATIONS);
     if (map_item == NULL)
     {
         Log(FATAL, "not enough memory for creating map_item inside parseObj");
@@ -503,14 +503,14 @@ static Item *parseNumber(JSONParser *parser)
         // Log(TRACE, "found a double number");
         return ItemInit(
             DoubleInit(atof((char *)parser->current_token->literal)),
-            &SL_COLLECTIONS_TYPE_DOUBLE, &ItemValueDoubleOperations);
+            &SL_COLLECTIONS_TYPE_DOUBLE, &ITEM_VALUE_DOUBLE_DEFAULT_OPERATIONS);
     }
     else
     {
         // Log(TRACE, "found an integer number");
         return ItemInit(
             IntInit((int)atof((char *)parser->current_token->literal)),
-            &SL_COLLECTIONS_TYPE_INT, &ItemValueIntOperations);
+            &SL_COLLECTIONS_TYPE_INT, &ITEM_VALUE_INT_DEFAULT_OPERATIONS);
     }
 }
 
@@ -540,9 +540,9 @@ static Item *parse(JSONParser *parser)
     else if (parser->current_token->type == JSONTokenString)
     {
         // printf("JSONTokenString\n");
-        return_value =
-            ItemInit(StringInit(parser->current_token->literal),
-                     &SL_COLLECTIONS_TYPE_STRING, &ItemValueStringOperations);
+        return_value = ItemInit(StringInit(parser->current_token->literal),
+                                &SL_COLLECTIONS_TYPE_STRING,
+                                &ITEM_VALUE_STRING_DEFAULT_OPERATIONS);
     }
     else if (parser->current_token->type == JSONTokenNumber)
     {
@@ -553,19 +553,19 @@ static Item *parse(JSONParser *parser)
     else if (parser->current_token->type == JSONTokenBoolTrue)
     {
         return_value = ItemInit(BoolInit(true), &SL_COLLECTIONS_TYPE_BOOL,
-                                &ItemValueBoolOperations);
+                                &ITEM_VALUE_BOOL_DEFAULT_OPERATIONS);
     }
     else if (parser->current_token->type == JSONTokenBoolFalse)
     {
         return_value = ItemInit(BoolInit(false), &SL_COLLECTIONS_TYPE_BOOL,
-                                &ItemValueBoolOperations);
+                                &ITEM_VALUE_BOOL_DEFAULT_OPERATIONS);
     }
     else if (parser->current_token->type == JSONTokenNULL)
     {
         // Log(TRACE, "line: %d parser->current_token->type == JSONTokenNULL",
         //     __LINE__);
         return_value = ItemInit(NullInit(), &SL_COLLECTIONS_TYPE_NULL,
-                                &ItemValueNullOperations);
+                                &ITEM_VALUE_NULL_DEFAULT_OPERATIONS);
     }
     else if (parser->current_token->type == JSONTokenIllegal)
     {
