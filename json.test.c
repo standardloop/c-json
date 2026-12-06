@@ -6,7 +6,7 @@
 
 #include "./json.h"
 
-[[maybe_unused]] static void testJSONOnlyArray()
+static void testJSONOnlyArray()
 {
     JSON *json = JSONFromFile("./testfiles/only/array.json");
     TestCaseVerify(true, "ensure only array returns non null json",
@@ -21,7 +21,7 @@
     JSONFree(json);
 }
 
-[[maybe_unused]] static void testJSONOnlyBoolTrue()
+static void testJSONOnlyBoolTrue()
 {
     JSON *json = JSONFromFile("./testfiles/only/bool-true.json");
     TestCaseVerify(true, "ensure only json bool returns non null",
@@ -37,7 +37,7 @@
     JSONFree(json);
 }
 
-[[maybe_unused]] static void testJSONOnlyBoolFalse()
+static void testJSONOnlyBoolFalse()
 {
     JSON *json = JSONFromFile("./testfiles/only/bool-false.json");
     TestCaseVerify(true, "ensure only json bool returns non null",
@@ -53,7 +53,7 @@
     JSONFree(json);
 }
 
-[[maybe_unused]] static void testJSONOnlyNull()
+static void testJSONOnlyNull()
 {
     JSON *json = JSONFromFile("./testfiles/only/null.json");
     TestCaseVerify(true, "ensure only json null returns non null",
@@ -66,7 +66,7 @@
     JSONFree(json);
 }
 
-[[maybe_unused]] static void testJSONOnlyNumberInt()
+static void testJSONOnlyNumberInt()
 {
     JSON *json = JSONFromFile("./testfiles/only/number-int.json");
     TestCaseVerify(true, "ensure only json int returns non null", json != NULL);
@@ -81,7 +81,7 @@
     JSONFree(json);
 }
 
-[[maybe_unused]] static void testJSONOnlyNumberFloat()
+static void testJSONOnlyNumberFloat()
 {
     JSON *json = JSONFromFile("./testfiles/only/number-float.json");
     TestCaseVerify(true, "ensure only json float returns non null",
@@ -97,7 +97,7 @@
     JSONFree(json);
 }
 
-[[maybe_unused]] static void testJSONOnlyObject()
+static void testJSONOnlyObject()
 {
     JSON *json = JSONFromFile("./testfiles/only/object.json");
     TestCaseVerify(true, "ensure only obj returns non null json", json != NULL);
@@ -111,7 +111,7 @@
     JSONFree(json);
 }
 
-[[maybe_unused]] static void testJSONOnlyString()
+static void testJSONOnlyString()
 {
     JSON *json = JSONFromFile("./testfiles/only/string.json");
     TestCaseVerify(true, "ensure only json string returns non null",
@@ -141,9 +141,16 @@ static void testJSONOnly()
 
 [[maybe_unused]] static void testPlayground()
 {
-    JSON *json = JSONFromFile("./testfiles/playground.json");
+    JSON *json = JSONFromFile("./testfiles/playground-large.json");
     JSONPrint(json);
     JSONFree(json);
+
+    // JSON *json = JSONFromFile("./testfiles/playground-large.json");
+    // char *str = JSONToString(json);
+    // StringPrint(str);
+    // // JSONPrint(json);
+    // JSONFree(json);
+    // free(str);
 }
 
 extern void TestJSON()

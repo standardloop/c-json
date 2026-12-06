@@ -69,3 +69,4 @@ hold.c
 doxygen/
 test-sanitize
 testfiles/playground.json
+testfiles/playground-large.json

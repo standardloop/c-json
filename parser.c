@@ -228,7 +228,7 @@ static Item *parseList(JSONParser *parser)
         }
         if (parser->current_token->type == JSONTokenComma)
         {
-            Log(TRACE, "found a comma, checking if peek token is valud...");
+            // Log(TRACE, "found a comma, checking if peek token is valud...");
             if (parser->peek_token->type == JSONTokenIllegal ||
                 parser->peek_token->type == JSONTokenEndStream ||
                 parser->peek_token->type == JSONTokenColon ||
@@ -262,7 +262,7 @@ static Item *parseList(JSONParser *parser)
         }
         else
         {
-            Log(TRACE, "adding to the list...");
+            // Log(TRACE, "adding to the list...");
             ListAddLast(list, list_value);
         }
     }
