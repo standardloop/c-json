@@ -19,7 +19,7 @@ vars:
     - parser.test.c
   DYLIB_NAME: libstandardloop-json.dylib
   DYLIB_HEADER: json.h
-  DYN_LIBS_USED: "-lstandardloop-util -lstandardloop-collections -lstandardloop-dynstring -lstandardloop-logger -lstandardloop-testing"
+  DYN_LIBS_USED: "-lstandardloop-util -lstandardloop-collections -lstandardloop-dynstring -lstandardloop-logger"
 
 tasks:
   default:
@@ -54,6 +54,8 @@ tasks:
       - c:dependencies:testing
     cmds:
       - task: c:test:build-sanitize
+        vars:
+          DYN_LIBS_USED: "{{.DYN_LIBS_USED}} -lstandardloop-testing"
 
   test:run-sanitize:
     deps:
@@ -67,6 +69,8 @@ tasks:
       - c:dependencies:testing
     cmds:
       - task: c:test:build
+        vars:
+          DYN_LIBS_USED: "{{.DYN_LIBS_USED}} -lstandardloop-testing"
 
   test:run:
     deps:
