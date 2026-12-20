@@ -10,5 +10,6 @@ int main(void)
     TestJSON();
     TestingTearDown();
     sleep(1);
+
     return EXIT_SUCCESS;
 }
