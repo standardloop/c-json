@@ -68,18 +68,18 @@
 
 ---
 
-### CHUNK_SIZE
+### SL_JSON_CHUNK_SIZE
 
 ```cpp
-#define CHUNK_SIZE 4096
+#define SL_JSON_CHUNK_SIZE 4096
 ```
 
 ---
 
-### BUFFER_SIZE
+### SL_JSON_BUFFER_SIZE
 
 ```cpp
-#define BUFFER_SIZE (CHUNK_SIZE * 2)
+#define SL_JSON_BUFFER_SIZE (SL_JSON_CHUNK_SIZE * 2)
 ```
 
 ## Enumerations
@@ -312,7 +312,7 @@ FILE * file_ptr
 #### buffer
 
 ```cpp
-char buffer[BUFFER_SIZE]
+char buffer[SL_JSON_BUFFER_SIZE]
 ```
 
 ---

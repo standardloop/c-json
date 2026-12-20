@@ -33,7 +33,7 @@ static char peek(JSONLexer *lexer, size_t offset)
     // buffer
     while (target_pos >= lexer->bytes_in_buffer && !lexer->eof_reached)
     {
-        size_t space_left = BUFFER_SIZE - lexer->bytes_in_buffer;
+        size_t space_left = SL_JSON_BUFFER_SIZE - lexer->bytes_in_buffer;
 
         // Cannot fit more lookahead in the buffer window
         if (space_left == 0)
@@ -62,10 +62,10 @@ static char peek(JSONLexer *lexer, size_t offset)
 
 static void reload(JSONLexer *lexer)
 {
-    if (lexer->cursor >= CHUNK_SIZE)
+    if (lexer->cursor >= SL_JSON_CHUNK_SIZE)
     {
         // printf("reloading!");
-        size_t shift = CHUNK_SIZE;
+        size_t shift = SL_JSON_CHUNK_SIZE;
         size_t keep = (lexer->bytes_in_buffer > shift)
                           ? (lexer->bytes_in_buffer - shift)
                           : 0;
@@ -81,9 +81,9 @@ static void reload(JSONLexer *lexer)
         if (!lexer->eof_reached)
         {
             size_t read_bytes = fread(lexer->buffer + lexer->bytes_in_buffer, 1,
-                                      CHUNK_SIZE, lexer->file_ptr);
+                                      SL_JSON_CHUNK_SIZE, lexer->file_ptr);
             lexer->bytes_in_buffer += read_bytes;
-            if (read_bytes < CHUNK_SIZE)
+            if (read_bytes < SL_JSON_CHUNK_SIZE)
             {
                 lexer->eof_reached = true;
             }
@@ -120,9 +120,10 @@ extern JSONLexer *JSONLexerInit(FILE *file_ptr)
     // quoted_scalar
 
     // Read initial 4096 bytes into Left Half
-    size_t read_bytes = fread(lexer->buffer, 1, CHUNK_SIZE, lexer->file_ptr);
+    size_t read_bytes =
+        fread(lexer->buffer, 1, SL_JSON_CHUNK_SIZE, lexer->file_ptr);
     lexer->bytes_in_buffer = read_bytes;
-    if (read_bytes < CHUNK_SIZE)
+    if (read_bytes < SL_JSON_CHUNK_SIZE)
     {
         lexer->eof_reached = true;
     }

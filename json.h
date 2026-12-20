@@ -81,13 +81,13 @@ typedef struct
     char *literal;
 } JSONToken;
 
-#define CHUNK_SIZE 4096
-#define BUFFER_SIZE (CHUNK_SIZE * 2)
+#define SL_JSON_CHUNK_SIZE 4096
+#define SL_JSON_BUFFER_SIZE (SL_JSON_CHUNK_SIZE * 2)
 
 typedef struct
 {
     FILE *file_ptr;
-    char buffer[BUFFER_SIZE];
+    char buffer[SL_JSON_BUFFER_SIZE];
     size_t cursor;
     size_t bytes_in_buffer;
     u_int32_t line;
